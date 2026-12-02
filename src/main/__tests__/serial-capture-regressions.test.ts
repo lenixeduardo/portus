@@ -126,6 +126,37 @@ describe('serial capture recovery', () => {
     expect(values()).toEqual(expected);
     expect(vi.mocked(insertCentralReading).mock.calls.map(([reading]) => reading.valueParsed)).toEqual(expected);
   });
+  it('persists the real MVD-8 9B 43 temperature bytes across fragmented CRLF chunks', async () => {
+    state.equipments = [equipment({ name: 'MARTE MVD-8' })];
+    await begin();
+    send('on\r\n');
+    const frame = Buffer.from('30303a30303a3030202032312e379b430d0a', 'hex');
+    for (const byte of frame) state.ports[0].emit('data', Buffer.from([byte]));
+    send('SP:L1 30.0RPM\r\n47.3% 94.54545cP\r\n');
+    send('SP:L2 12.0RPM\r\n95.3% 9530.302cP\r\noff\r\n');
+    const expected = [
+      'TEMP: 21.7°C\nSP:L1 30.0RPM\n47.3% | 94.54545cP',
+      'SP:L2 12.0RPM | 95.3% 9530.302cP'
+    ];
+    expect(values()).toEqual(expected);
+    expect(vi.mocked(insertCentralReading).mock.calls.map(([reading]) => reading.valueParsed)).toEqual(expected);
+  });
+  it('accepts legacy and unitless MVD-8 temperatures without losing decimal precision', async () => {
+    state.equipments = [equipment({ name: 'Viscosímetro' })];
+    await begin();
+    for (const temperature of ['20.9\xB0C', '20.8\xC2\xB0C', '-1,2?C', '+21,70', '0.0\x9BC']) {
+      send('00:00:00  ' + temperature + '\r\nSP:L3 12.0RPM\r\n95.3% 9530.302cP\r\n');
+    }
+    expect(values()).toEqual(['20.9', '20.8', '-1,2', '+21,70', '0.0'].map(t => 'TEMP: ' + t + '°C\nSP:L3 12.0RPM\n95.3% | 9530.302cP'));
+  });
+  it('discards MVD-8 pending temperature after serial overflow', async () => {
+    state.equipments = [equipment({ name: 'MARTE MVD-8' })];
+    await begin();
+    send('00:00:00 21.7\x9BC\nSP:L1 30.0RPM\n');
+    send('X'.repeat(1024 * 1024) + '\n');
+    send('SP:L2 30.0RPM\n47.3% 94.54545cP\n');
+    expect(values()).toEqual(['SP:L2 30.0RPM | 47.3% 94.54545cP']);
+  });
   it('clears incomplete MVD-8 measurements at stream boundaries', async () => {
     state.equipments = [equipment({ name: 'Viscosímetro' })];
     await begin();
