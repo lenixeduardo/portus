@@ -255,8 +255,8 @@ function handleLine(slot: ActiveSlot, line: string): void {
     }
     if (/^\d{2}:\d{2}:\d{2}(?:\s|$)/.test(raw)) {
       clearViscometerMeasurement(slot);
-      // O buffer latin1 preserva tanto 0xB0 quanto os bytes UTF-8 0xC2 0xB0.
-      const match = /^\d{2}:\d{2}:\d{2}\s+([+-]?\d+(?:[.,]\d+)?)\s*(?:\xC2?\xB0|\?)C$/i.exec(raw);
+      // O buffer latin1 preserva 0x9B do MVD-8, 0xB0 e os bytes UTF-8 0xC2 0xB0.
+      const match = /^\d{2}:\d{2}:\d{2}\s+([+-]?\d+(?:[.,]\d+)?)\s*(?:(?:\xC2?\xB0|\x9B|\?)C)?$/i.exec(raw);
       slot.pendingViscometerTemperature = match?.[1];
       return;
     }
