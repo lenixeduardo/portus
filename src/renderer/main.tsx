@@ -9,11 +9,12 @@ import "@fontsource/dm-sans/400.css";
 import "@fontsource/dm-sans/500.css";
 import "@fontsource/dm-sans/600.css";
 import { App } from "./App";
+import { LaboratoryApp } from "./laboratory/LaboratoryApp";
 import { RendererErrorBoundary } from "./components/RendererErrorBoundary";
 
 const container = document.getElementById("root")!;
 createRoot(container).render(
   <RendererErrorBoundary>
-    <App />
+    {window.location.hash === "#laboratory" ? <LaboratoryApp /> : <App />}
   </RendererErrorBoundary>
 );

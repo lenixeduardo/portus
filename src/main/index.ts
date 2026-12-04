@@ -5,6 +5,7 @@ import { registerBatchesHandlers } from "./ipc/batches-handlers";
 import { registerCaptureHandlers } from "./ipc/capture-handlers";
 import { registerEquipmentsHandlers } from "./ipc/equipments-handlers";
 import { registerProductsHandlers } from "./ipc/products-handlers";
+import { registerLaboratoryHandlers } from "./ipc/laboratory-handlers";
 import { registerHistoryHandlers } from "./ipc/history-handlers";
 import { registerSettingsHandlers } from "./ipc/settings-handlers";
 import { registerUsersHandlers } from "./ipc/users-handlers";
@@ -78,12 +79,12 @@ function createWindow() {
 
   if (isDev) {
     console.log("[main] loading dev URL: http://localhost:5173");
-    win.loadURL("http://localhost:5173");
+    win.loadURL(process.argv.includes("--laboratory") ? "http://localhost:5173/#laboratory" : "http://localhost:5173");
     win.webContents.openDevTools({ mode: "detach" });
   } else {
     const htmlPath = join(__dirname, "../renderer/index.html");
     console.log("[main] loading production HTML:", htmlPath);
-    win.loadFile(htmlPath).catch(err => {
+    win.loadFile(htmlPath, process.argv.includes("--laboratory") ? { hash: "laboratory" } : {}).catch(err => {
       console.error("[main] failed to load HTML:", err);
       process.exit(1);
     });
@@ -106,6 +107,7 @@ app.whenReady().then(async () => {
   registerAuthHandlers();
   registerProductsHandlers();
   registerBatchesHandlers();
+  registerLaboratoryHandlers();
   registerSettingsHandlers();
   registerEquipmentsHandlers();
   registerUsersHandlers();
