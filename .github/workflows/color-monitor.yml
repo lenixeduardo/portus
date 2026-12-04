@@ -1,0 +1,25 @@
+name: PORTUS color engine pilot
+on:
+  pull_request:
+    paths:
+      - 'modules/color-monitor/**'
+      - '.github/workflows/color-monitor.yml'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test modules/color-monitor/*.test.mjs
+      - run: for file in modules/color-monitor/*.mjs; do node --check "$file"; done
+      - name: Guard operational screens and capture
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="$(git merge-base "$BASE_SHA" HEAD)"
+          git diff --exit-code "$base" HEAD -- src/renderer/screens/Dashboard.tsx src/renderer/screens/History.tsx src/main/serial database package.json

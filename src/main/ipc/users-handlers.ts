@@ -1,5 +1,6 @@
 import { ipcMain } from "electron";
 import { z } from "zod";
+import { passwordAllowed } from "../../shared/operational-password";
 import { IPC, type BarcodeUserRegistrationInput, type ServiceResult } from "../../shared/ipc";
 import type { User } from "../../shared/types";
 import { isUserBarcode, normalizeUserBarcode } from "../../shared/user-barcode";
@@ -35,7 +36,7 @@ const barcodeUserRegistrationSchema = z.object({
   barcode: z.string().trim().min(3).max(64)
     .refine(isUserBarcode, "A etiqueta deve conter um identificador textual válido."),
   displayName: z.string().trim().min(1).max(120),
-  password: z.string().min(8).max(100),
+  password: z.string().refine(v=>passwordAllowed(v,"operator"),"Credencial operacional inválida."),
   profile: z.enum(["production", "laboratory_capture"])
 });
 
@@ -139,6 +140,7 @@ export function registerUsersHandlers(): void {
           if (target.role === "master" && actor.role !== "master") {
             return { ok: false, error: "Somente Master pode alterar a senha de outro Master." };
           }
+          if (!passwordAllowed(input.password,target.role,target.sectorCode)) return {ok:false,error:"Credencial incompatível com o perfil."};
           await updateCentralUserPassword(target.id, input.password);
           await logAudit({
             actorUserId: actor.id, action: "users.change_password",
