@@ -80,14 +80,3 @@
   .laboratory-result > button { grid-column: 1 / -1; justify-self: start; }
 }
 
-.laboratory-trigger { display: inline-flex; align-items: center; gap: 6px; }
-
-.batch-row__actions > button.secondary.laboratory-trigger {
-  grid-column: 1 / -1;
-  justify-content: center;
-  grid-row: auto;
-}
-
-@media (max-width: 1480px) {
-  .batch-row__actions > button.secondary.laboratory-trigger { grid-row: 2; }
-}

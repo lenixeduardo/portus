@@ -1,0 +1,20 @@
+name: Preservar telas existentes PORTUS
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  preserve-existing-renderer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Impedir alterações nas telas e componentes existentes
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          base="$(git merge-base "$BASE_SHA" HEAD)"
+          git diff --exit-code --diff-filter=DMRT "$base" HEAD -- src/renderer/screens src/renderer/components src/renderer/App.tsx src/renderer/styles.css

@@ -148,8 +148,8 @@ async function openDashboard(user, fixture, viewport = { width: 1280, height: 90
       laboratory
     };
   }, { appVersion: version, user });
-  await page.goto(baseURL);
-  await page.getByRole("button", { name: "Análise laboratorial", exact: true }).click({ timeout: 6000 });
+  await page.goto(baseURL + "/#laboratory");
+  await page.getByLabel("Lote", { exact: true }).selectOption("1");
   await page.getByRole("heading", { name: "Análise laboratorial" }).waitFor();
   return { page, errors };
 }
@@ -199,10 +199,8 @@ test("lab operator captures a batch result and a distinct supervisor approves it
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
       "the compact view keeps horizontal overflow inside the result table");
     fixture.state.closed = true;
-    await page.getByRole("button", { name: "Histórico", exact: true }).click();
-    await page.getByRole("button", { name: /LAB-QA-001/ }).click();
-    await page.locator(".history-summary").getByText("FINALIZADO", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Análise laboratorial", exact: true }).click();
+    await page.getByLabel("Lote", { exact: true }).selectOption("");
+    await page.getByLabel("Lote", { exact: true }).selectOption("1");
     const closedHistory = page.getByRole("region", { name: "Histórico de revisões" });
     await closedHistory.getByText("Análise aprovada", { exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Enviar para revisão", exact: true }).count(), 0);
