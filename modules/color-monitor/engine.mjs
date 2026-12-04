@@ -5,6 +5,7 @@ export function validateProfile(p) {
   for(const k of positive) if(!Number.isFinite(p[k]) || p[k]<=0) throw Error("Invalid "+k);
   for(const k of ["lateToleranceMin","minRate"]) if(!Number.isFinite(p[k]) || p[k]<0) throw Error("Invalid "+k);
   if (!(p.maxIntervalMin>p.preparationMin+p.safetyMin) || !(p.maxRate>=p.minRate) || !(p.finalMin>0 && p.finalMax>=p.finalMin) || !Number.isFinite(p.finalMax)) throw Error("Invalid process limits");
+  if(p.maxForecastMin!==undefined&&(!Number.isFinite(p.maxForecastMin)||p.maxForecastMin<=0))throw Error("Invalid forecast horizon");
   if (!Number.isFinite(p.wavelengthNm)||p.wavelengthNm<=0||p.wavelengthNm>1500||!Array.isArray(p.stages)||p.stages.length<2) throw Error("Invalid reference");
   for(let i=0;i<p.stages.length;i++){const s=p.stages[i], prev=p.stages[i-1];if(![s.minute,s.min,s.max,s.timeToleranceMin,s.colorTolerance].every(Number.isFinite)||s.minute<0||s.min<0||s.max<s.min||s.max>p.finalMax||s.timeToleranceMin<0||s.colorTolerance<0||(prev&&(s.minute<=prev.minute||(s.min+s.max)<= (prev.min+prev.max))))throw Error("Invalid stage");}
   if(p.stages[0].minute!==0||p.stages.at(-1).minute>p.finalTimeMin)throw Error("Invalid reference time");
@@ -40,6 +41,18 @@ export function pairReadings(rows,p) {
   return {pairs,issues};
 }
 
+// Fit a local least-squares slope to the most recent five samples.
+function localRate(samples) {
+  const points=samples.slice(-5);
+  if(points.length<2)return null;
+  const origin=Date.parse(points[0].colorAt);
+  const x=points.map(s=>(Date.parse(s.colorAt)-origin)/60000);
+  const y=points.map(s=>s.absorbance);
+  const mx=x.reduce((a,b)=>a+b,0)/x.length,my=y.reduce((a,b)=>a+b,0)/y.length;
+  const denominator=x.reduce((a,b)=>a+(b-mx)**2,0);
+  return denominator>0?x.reduce((a,b,i)=>a+(b-mx)*(y[i]-my),0)/denominator:null;
+}
+
 export function forecast(p,pairs,now,openedAt) {
   validateProfile(p); const nowMs=Date.parse(now),start=Date.parse(openedAt);
   if(!Number.isFinite(nowMs)||!Number.isFinite(start)||start>nowMs)throw Error("Invalid clock");
@@ -47,16 +60,18 @@ export function forecast(p,pairs,now,openedAt) {
   if(samples.some(s=>!Number.isFinite(Date.parse(s.colorAt))||Date.parse(s.colorAt)>nowMs||Date.parse(s.colorAt)<start||!Number.isFinite(s.absorbance)||s.absorbance<0)||new Set(samples.map(s=>String(s.batchId))).size>1||samples.some(s=>String(s.productId)!==String(p.productId)))throw Error("Invalid sample series");
   const iso=t=>new Date(t).toISOString(), minute=60000, latest=samples.at(-1);
   const lead=p.preparationMin+p.safetyMin;
-  if(!latest)return {status:"AWAITING_FIRST_ANALYSIS",nextAnalysisAt:iso(start),alarmAt:iso(start-lead*minute),overdue:nowMs>start+p.lateToleranceMin*minute,confidence:"none",model:"rev02-linear-v1"};
+  if(!latest)return {status:"AWAITING_FIRST_ANALYSIS",nextAnalysisAt:iso(start),alarmAt:iso(start-lead*minute),overdue:nowMs>start+p.lateToleranceMin*minute,confidence:"none",model:"rev02-local-v2"};
   const last=Date.parse(latest.colorAt), a=latest.absorbance, previous=samples.at(-2);
   const elapsed=(last-Date.parse(samples[0].colorAt))/minute;
   const stage=p.stages.find(s=>s.minute>elapsed);
-  const referenceIndex=Math.max(1,p.stages.findIndex(s=>s.minute>elapsed));
+  const referenceIndex=stage?p.stages.indexOf(stage):p.stages.length-1;
   const right=p.stages[referenceIndex],left=p.stages[referenceIndex-1];
   const referenceRate=((right.min+right.max)-(left.min+left.max))/2/(right.minute-left.minute);
-  const observed=previous?(a-previous.absorbance)/((last-Date.parse(previous.colorAt))/minute):null;
-  const reliable=observed!==null&&Number.isFinite(observed)&&observed>0&&observed>=p.minRate&&observed<=p.maxRate;
-  const rate=reliable?observed:Math.max(referenceRate,p.maxRate);
+  const observed=localRate(samples);
+  const recent=samples.slice(-5);
+  const monotonic=recent.every((s,i)=>i===0||(Date.parse(s.colorAt)>Date.parse(recent[i-1].colorAt)&&s.absorbance>=recent[i-1].absorbance));
+  const reliable=monotonic&&observed!==null&&Number.isFinite(observed)&&observed>0&&observed>=p.minRate&&observed<=p.maxRate;
+  const rate=Math.max(referenceRate,p.maxRate,Number.isFinite(observed)&&observed>0?observed:0);
   const anomalies=[];
   if(previous&&!reliable)anomalies.push("ABNORMAL_RATE");
   if(a>=p.finalMax)anomalies.push("MAXIMUM_REACHED");
@@ -64,10 +79,13 @@ export function forecast(p,pairs,now,openedAt) {
   const target=stage?Math.min(stage.min,p.finalMin):p.finalMin;
   const atTarget=a>=target?last:last+(target-a)/rate*minute;
   const atMax=a>=p.finalMax?last:last+(p.finalMax-a)/rate*minute;
-  const candidates=[last+p.maxIntervalMin*minute,atTarget,atMax,firstTime+p.finalTimeMin*minute];
+  const horizon=Math.min(p.maxIntervalMin,p.maxForecastMin??p.maxIntervalMin);
+  const candidates=[last+horizon*minute,atTarget,atMax,firstTime+p.finalTimeMin*minute];
   if(stage)candidates.push(firstTime+stage.minute*minute);
-  const due=Math.max(last,Math.min(...candidates)),alarm=due-lead*minute;
+  const due=Math.max(last,Math.min(...candidates));
+  let alarm=due-lead*minute;
   const expectedStage=[...p.stages].reverse().find(s=>s.minute<=elapsed+s.timeToleranceMin);
   if(expectedStage&&Math.abs(elapsed-expectedStage.minute)<=expectedStage.timeToleranceMin&&(a<expectedStage.min-expectedStage.colorTolerance||a>expectedStage.max+expectedStage.colorTolerance))anomalies.push("REFERENCE_DEVIATION");
-  return {model:"rev02-linear-v1",revision:p.revision,status:a>=p.finalMax?"LIMIT_REACHED":a>=p.finalMin?"FINAL_RANGE_REVIEW":anomalies.length?"REVIEW_REQUIRED":nowMs>=alarm?"ALARM_DUE":"MONITORING",confidence:reliable?"observed":"reference-conservative",observedRate:Number.isFinite(observed)?observed:null,planningRate:rate,nextAnalysisAt:iso(due),alarmAt:iso(alarm),estimatedMaximumAt:iso(atMax),overdue:nowMs>alarm+p.lateToleranceMin*minute,anomalies};
+  if(anomalies.length||a>=p.finalMin)alarm=Math.min(nowMs,alarm);
+  return {model:"rev02-local-v2",revision:p.revision,advisoryOnly:true,status:a>=p.finalMax?"LIMIT_REACHED":a>=p.finalMin?"FINAL_RANGE_REVIEW":anomalies.length?"REVIEW_REQUIRED":nowMs>=alarm?"ALARM_DUE":"MONITORING",confidence:reliable?"observed":"reference-conservative",observedRate:Number.isFinite(observed)?observed:null,planningRate:rate,nextAnalysisAt:iso(due),alarmAt:iso(alarm),estimatedMaximumAt:reliable&&atMax-last<=horizon*minute?iso(atMax):null,estimatedFinalAt:reliable&&a<p.finalMin&&(p.finalMin-a)/rate<=horizon?iso(last+(p.finalMin-a)/rate*minute):null,overdue:nowMs>alarm+p.lateToleranceMin*minute,anomalies};
 }

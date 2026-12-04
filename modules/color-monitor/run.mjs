@@ -10,8 +10,9 @@ for(const p of profiles){validateProfile(p);if(byProduct.has(String(p.productId)
 const client=new pg.Client({connectionString:process.env.PORTUS_COLOR_DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:15000,application_name:"portus-color-readonly"});
 try{
  await client.connect();
- await client.query("BEGIN READ ONLY");
- const {rows}=await client.query('SELECT * FROM portus_color.open_batch_readings ORDER BY "batchId", "capturedAt", id');
+ await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+ const {rows}=await client.query('SELECT * FROM portus_color.open_batch_readings ORDER BY "batchId", "capturedAt", id LIMIT 100001');
+ if(rows.length>100000)throw Error("Snapshot exceeds validated processing bound");
  const {rows:[clock]}=await client.query("SELECT transaction_timestamp() AS now");
  await client.query("COMMIT");
  const grouped=new Map();

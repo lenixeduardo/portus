@@ -69,3 +69,20 @@ test("forecast",()=>assert.equal((()=>{const q=pairReadings([row(1,2,0,"1"),row(
 test("limit",()=>assert.equal((()=>forecast(p,pairReadings([row(1,2,0,"1"),row(2,3,1,"1.05")],p).pairs,"2026-01-01T00:01:00Z","2026-01-01T00:00:00Z").status==="LIMIT_REACHED")(),true));
 test("no samples",()=>assert.equal((()=>forecast(p,[],"2026-01-01T00:03:00Z","2026-01-01T00:00:00Z").overdue)(),true));
 test("unapproved",()=>assert.equal((()=>{try{validateProfile({...p,approved:false});return false}catch{return true}})(),true));
+
+test("local regression is bounded by conservative historical rate",()=>{
+ const q=pairReadings([row(1,2,0,"1"),row(2,3,1,"0.16"),row(3,2,10,"1"),row(4,3,11,"0.24"),row(5,2,20,"1"),row(6,3,21,"0.32")],p);
+ const f=forecast({...p,maxForecastMin:10},q.pairs,"2026-01-01T00:21:00Z","2026-01-01T00:00:00Z");
+ assert.ok(Math.abs(f.observedRate-.008)<1e-9);
+ assert.equal(f.planningRate,.02);
+ assert.ok(Date.parse(f.nextAnalysisAt)<=Date.parse("2026-01-01T00:31:00Z"));
+ assert.equal(f.estimatedMaximumAt,null);
+});
+test("falling series triggers immediate review",()=>{
+ const q=pairReadings([row(1,2,0,"1"),row(2,3,1,"0.24"),row(3,2,10,"1"),row(4,3,11,"0.16")],p);
+ const f=forecast(p,q.pairs,"2026-01-01T00:11:00Z","2026-01-01T00:00:00Z");
+ assert.equal(f.status,"REVIEW_REQUIRED");
+ assert.ok(Date.parse(f.alarmAt)<=Date.parse("2026-01-01T00:11:00Z"));
+ assert.equal(f.estimatedMaximumAt,null);
+});
+test("invalid forecast horizon rejected",()=>assert.throws(()=>validateProfile({...p,maxForecastMin:0})));

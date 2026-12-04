@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test modules/color-monitor/engine.test.mjs
+      - run: node --check modules/color-monitor/run.mjs
       - name: Guard original application files
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
