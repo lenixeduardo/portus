@@ -7,6 +7,7 @@ import { InitialSetup } from "./screens/InitialSetup";
 import { Sidebar, type Route } from "./components/Sidebar";
 import { Dashboard } from "./screens/Dashboard";
 import { Products } from "./screens/Products";
+import { ColorMonitor } from "./screens/ColorMonitor";
 import { History } from "./screens/History";
 import { Settings } from "./screens/Settings";
 import { Modal } from "./components/Modal";
@@ -24,6 +25,7 @@ const TITLES: Record<Route, string> = {
   products: "Produtos",
   history: "Histórico",
   settings: "Configurações",
+  colorMonitor: "Monitoramento de Cor",
 };
 
 const LAST_SEEN_VERSION_KEY = "portus:last-seen-version";
@@ -197,7 +199,7 @@ export function App() {
   }
 
   useEffect(() => {
-    if (user && user.role !== "master" && route === "settings") setRoute("dashboard");
+    if (user && user.role !== "master" && (route === "settings" || route === "colorMonitor")) setRoute("dashboard");
   }, [user, route]);
 
   async function handleLogout() {
@@ -275,6 +277,7 @@ export function App() {
             {route === "products" && <Products />}
             {route === "settings" && user.role === "master" && <Settings currentUser={user} />}
             {route === "history" && <History user={user} />}
+            {route === "colorMonitor" && user.role === "master" && <ColorMonitor key={user.id} />}
           </div>
         </div>
       </div>

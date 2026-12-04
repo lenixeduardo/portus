@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { passwordAllowed } from "../../shared/operational-password";
 import { getRuntimeStationCode } from "./central-station-settings-repo";
 import type { User } from "../../shared/types";
 import type { UserCreateInput } from "../../shared/ipc";
@@ -142,6 +143,7 @@ export async function createCentralUser(
   const sectorCode = input.role === "master" ? "ADMIN" : input.sectorCode ?? "PRODUCTION";
   const role = input.role === "operator" && sectorCode === "LABORATORY"
     ? "laboratory" : (input.role ?? "operator");
+  if(!passwordAllowed(input.password,role,sectorCode))throw Error("Credencial incompatível com o perfil.");
   const hash = await bcrypt.hash(input.password, 10);
   const existing = await centralQuery(
     "SELECT 1 FROM users WHERE lower(username) = lower($1) LIMIT 1",
@@ -163,6 +165,8 @@ export async function createCentralUser(
 }
 
 export async function updateCentralUserPassword(id: number, password: string): Promise<void> {
+  const target=await getCentralUserById(id);
+  if(!target||!passwordAllowed(password,target.role,target.sectorCode))throw Error("Credencial incompatível com o perfil.");
   const passwordHash = await bcrypt.hash(password, 10);
   const result = await centralQuery(
     "UPDATE users SET password_hash = $1 WHERE id = $2 AND active RETURNING id",
