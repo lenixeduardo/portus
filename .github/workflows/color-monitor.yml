@@ -15,8 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test modules/color-monitor/engine.test.mjs
-      - run: node --check modules/color-monitor/run.mjs
+      - run: node --test modules/color-monitor/*.test.mjs
+      - run: for file in modules/color-monitor/*.mjs; do node --check "$file"; done
       - name: Guard original application files
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
