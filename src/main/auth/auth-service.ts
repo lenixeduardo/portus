@@ -97,7 +97,9 @@ export async function loginByBarcode(barcodeValue: string): Promise<User | null>
     " FROM public.users WHERE lower(barcode_value) = lower($1) AND active LIMIT 1",
     [normalizeUserBarcode(barcodeValue)]
   );
-  return result.rows[0] ? establishSession(result.rows[0]) : null;
+  const row=result.rows[0];
+  // Etiquetas são credenciais operacionais, nunca elevam privilégios administrativos.
+  return row && (row.role==="operator"||row.role==="laboratory") ? establishSession(row) : null;
 }
 
 export function logout(): void {

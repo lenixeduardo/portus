@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
+import { registerColorMonitorHandlers, closeColorMonitorPool } from "./ipc/color-monitor-handlers";
 import { registerAuthHandlers } from "./ipc/auth-handlers";
 import { registerBatchesHandlers } from "./ipc/batches-handlers";
 import { registerCaptureHandlers } from "./ipc/capture-handlers";
@@ -104,6 +105,7 @@ app.whenReady().then(async () => {
     console.error("[central-db] configure PORTUS_DATABASE_URL antes de operar.");
   }
   registerAuthHandlers();
+  registerColorMonitorHandlers();
   registerProductsHandlers();
   registerBatchesHandlers();
   registerSettingsHandlers();
@@ -121,6 +123,7 @@ app.whenReady().then(async () => {
 });
 
 app.on("before-quit", stopServerRoutines);
+app.on("before-quit", () => { void closeColorMonitorPool(); });
 
 app.on("window-all-closed", () => {
   void closeCentralDatabase();

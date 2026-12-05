@@ -60,7 +60,7 @@ describe("autenticação e cadastro por etiqueta de usuário", () => {
     const handlers = source("src/main/ipc/users-handlers.ts");
     const registration = source("src/renderer/components/UserBarcodeRegistration.tsx");
 
-    expect(handlers).toContain("password: z.string().min(8");
+    expect(handlers).toContain('passwordAllowed(v,"operator")');
     expect(handlers).toContain("input.password");
     expect(handlers).toContain("normalizeUserBarcode(input.barcode)");
     expect(registration).toContain("Senha para login manual");

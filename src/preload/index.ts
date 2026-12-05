@@ -38,6 +38,7 @@ function subscribe<T>(channel: string, cb: (data: T) => void): Unsubscribe {
 }
 
 const api: SerialReaderApi = {
+  colorMonitor: { status: () => ipcRenderer.invoke(IPC.colorMonitorStatus) },
   updates: {
     check: () => ipcRenderer.invoke(IPC.updatesCheck),
     checkNow: () => ipcRenderer.invoke(IPC.updatesCheckNow),

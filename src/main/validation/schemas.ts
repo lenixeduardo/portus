@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { passwordAllowed } from "../../shared/operational-password";
 import type { EquipmentUpdateInput, UserCreateInput } from "../../shared/ipc";
 
 // Parity values
@@ -126,12 +127,22 @@ export const createUserSchema = z.object({
   }),
   password: z
     .string()
-    .min(8, "A senha precisa ter pelo menos 8 caracteres.")
+    .min(4, "A credencial precisa ter pelo menos 4 caracteres.")
     .max(100, "A senha deve ter no máximo 100 caracteres."),
   role: z.enum(["master", "supervisor", "admin", "operator"]).optional(),
   sectorCode: z.enum(["PRODUCTION", "LABORATORY", "ADMIN"]).optional(),
   laboratoryProfile: z.enum(["capture"]).optional()
 }).superRefine((value, context) => {
+  if (!passwordAllowed(value.password, value.role, value.sectorCode)) {
+    const length = value.password.length;
+    context.addIssue({
+      code: "custom",
+      path: ["password"],
+      message: length > 4 && length < 8
+        ? "A senha precisa ter pelo menos 8 caracteres."
+        : "Credencial incompatível com o perfil."
+    });
+  }
   if (value.sectorCode === "ADMIN" && value.role !== "master") {
     context.addIssue({ code: "custom", path: ["sectorCode"], message: "Setor administrativo reservado ao Master." });
   }
@@ -155,7 +166,7 @@ export const changePasswordSchema = z.object({
   id: z.number().positive("ID do usuário deve ser um número positivo"),
   password: z
     .string()
-    .min(8, "A senha precisa ter pelo menos 8 caracteres.")
+    .min(4, "A credencial precisa ter pelo menos 4 caracteres.")
     .max(100, "A senha deve ter no máximo 100 caracteres.")
 });
 

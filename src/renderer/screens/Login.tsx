@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import type { User } from "../../shared/types";
 import { PortusLogo } from "../components/PortusLogo";
 import { APP_VERSION } from "../releaseNotes";
+import { isOperationalPin } from "../../shared/operational-password";
 import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
 
 interface Props {
@@ -89,13 +90,14 @@ export function Login({ onAuthenticated }: Props) {
 
   useBarcodeScanner(
     (code) => {
+      if (document.activeElement?.getAttribute("type")==="password" && isOperationalPin(code)) return;
       void authenticateBarcode(code);
     },
     !loading,
     {
       ignoreFormFields: false,
       capture: true,
-      shouldIntercept: () => true
+      shouldIntercept: (code) => !(document.activeElement?.getAttribute("type")==="password" && isOperationalPin(code))
     }
   );
 

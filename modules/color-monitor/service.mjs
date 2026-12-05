@@ -1,0 +1,62 @@
+import pg from "pg";
+import {setTimeout as sleep} from "node:timers/promises";
+import {spawn} from "node:child_process";
+import {mkdtemp,writeFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
+import {validateProfile} from "./engine.mjs";
+import {attendance,evidenceKey,ms} from "./lifecycle.mjs";
+const source=process.env.PORTUS_COLOR_DATABASE_URL, store=process.env.PORTUS_COLOR_STORE_URL;
+if(!source||!store||source===store)throw Error("Separate source and monitoring database URLs required");
+const interval=Number(process.env.PORTUS_COLOR_POLL_SECONDS??15);
+if(!Number.isInteger(interval)||interval<5||interval>300)throw Error("Invalid polling interval");
+const pool=new pg.Pool({connectionString:store,max:2,connectionTimeoutMillis:5000,statement_timeout:20000});
+let stopped=false;process.on("SIGTERM",()=>stopped=true);process.on("SIGINT",()=>stopped=true);
+async function snapshot(profiles) {
+ const dir=await mkdtemp(join(tmpdir(),"portus-color-"));
+ try{
+  const file=join(dir,"profiles.json");await writeFile(file,JSON.stringify(profiles),{mode:0o600});
+  return await new Promise((resolve,reject)=>{
+   const child=spawn(process.execPath,[fileURLToPath(new URL("./run.mjs",import.meta.url)),file],{stdio:["ignore","pipe","ignore"],env:process.env});
+   const chunks=[];let bytes=0;const timer=setTimeout(()=>child.kill(),45000);
+   child.stdout.on("data",b=>{bytes+=b.length;if(bytes>64*1024*1024)child.kill();else chunks.push(b)});
+   child.on("error",e=>{clearTimeout(timer);reject(e)});
+   child.on("close",code=>{clearTimeout(timer);try{if(code!==0)throw Error("Source snapshot failed");resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")))}catch(e){reject(e)}});
+  });
+ }finally{await rm(dir,{recursive:true,force:true})}
+}
+async function tick(){
+ const db=await pool.connect();
+ try{
+  await db.query("BEGIN");
+  const {rows:[lock]}=await db.query("SELECT pg_try_advisory_xact_lock(20261204,179) AS acquired");
+  if(!lock.acquired){await db.query("ROLLBACK");return}
+  const {rows:versions}=await db.query("SELECT DISTINCT ON(product_id) profile FROM color_monitor.profiles ORDER BY product_id,revision DESC");
+  const profiles=versions.map(x=>x.profile).filter(p=>p.approved===true);
+  profiles.forEach(validateProfile);
+  if(!profiles.length)throw Error("No approved profiles");
+  const report=await snapshot(profiles), now=report.generatedAt;
+  const {rows:[snap]}=await db.query("INSERT INTO color_monitor.snapshots(observed_at,payload) VALUES($1,$2) RETURNING id",[now,report]);
+  for(const batch of report.batches){
+   if(!batch.forecast)continue;
+   const profile=profiles.find(p=>String(p.productId)===String(batch.productId));
+   if(!profile)continue;
+   const f=batch.forecast,last=batch.pairs.at(-1);
+   const {rows:[pred]}=await db.query("INSERT INTO color_monitor.predictions(snapshot_id,batch_id,product_id,revision,evidence_key,payload) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id",[snap.id,batch.batchId,batch.productId,profile.revision,evidenceKey(batch),f]);
+   const {rows:open}=await db.query("SELECT a.* FROM color_monitor.alarms a LEFT JOIN color_monitor.attendance t ON t.alarm_id=a.id WHERE a.batch_id=$1 AND a.product_id=$2 AND t.alarm_id IS NULL ORDER BY a.id",[batch.batchId,batch.productId]);
+   let pending=false;
+   for(const a of open){
+    const result=attendance(a,batch.pairs,now);
+    if(!result){pending=true;continue}
+    const inserted=await db.query("INSERT INTO color_monitor.attendance(alarm_id,reading_id,captured_at,detected_at,delay_seconds,late,evidence) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",[a.id,result.readingId,result.capturedAt,now,result.delaySeconds,result.late,result.evidence]);
+    if(!inserted.rowCount)pending=true;
+   }
+   if(pending||!f.alarmAt||ms(f.alarmAt)>ms(now))continue;
+   const prediction=pred??(await db.query("SELECT id FROM color_monitor.predictions WHERE batch_id=$1 AND product_id=$2 AND revision=$3 AND evidence_key=$4",[batch.batchId,batch.productId,profile.revision,evidenceKey(batch)])).rows[0];
+   if(prediction)await db.query("INSERT INTO color_monitor.alarms(prediction_id,batch_id,product_id,scheduled_at,issued_at,tolerance_minutes,baseline_reading_id,baseline_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",[prediction.id,batch.batchId,batch.productId,f.alarmAt,now,profile.lateToleranceMin,last?.colorReadingId??null,last?.colorAt??null]);
+  }
+  await db.query("COMMIT");
+ }catch(e){await db.query("ROLLBACK").catch(()=>{});throw e}finally{db.release()}
+}
+try{while(!stopped){try{await tick();console.log("Color monitor snapshot committed")}catch{console.error("Color monitor cycle failed; dashboard freshness must be checked")}if(!stopped)await sleep(interval*1000)}}finally{await pool.end()}

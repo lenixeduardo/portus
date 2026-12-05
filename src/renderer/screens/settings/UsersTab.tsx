@@ -1,3 +1,4 @@
+import { passwordError } from "../../../shared/operational-password";
 import React, { useEffect, useState } from "react";
 import type { User } from "../../../shared/types";
 import { Modal } from "../../components/Modal";
@@ -160,9 +161,9 @@ function CreateUserModal({ onClose, onSaved, canCreateMaster }: { onClose: () =>
       return;
     }
 
-    const passwordError = getPasswordLengthError(password);
-    if (passwordError) {
-      setError(passwordError);
+    const passwordValidationError = passwordError(password,accessProfile==="laboratory_capture"?"operator":accessProfile);
+    if (passwordValidationError) {
+      setError(passwordValidationError);
       return;
     }
 
@@ -227,19 +228,19 @@ function CreateUserModal({ onClose, onSaved, canCreateMaster }: { onClose: () =>
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            minLength={8}
+            minLength={accessProfile==="operator"||accessProfile==="laboratory_capture"?4:8}
             required
             autoComplete="new-password"
-            aria-invalid={password.length > 0 && password.length < 8}
+            aria-invalid={password.length > 0 && Boolean(passwordError(password,accessProfile==="laboratory_capture"?"operator":accessProfile))}
             aria-describedby="create-user-password-help"
           />
           <small
             id="create-user-password-help"
-            className={password.length > 0 && password.length < 8 ? "error" : "muted"}
+            className={password.length > 0 && Boolean(passwordError(password,accessProfile==="laboratory_capture"?"operator":accessProfile)) ? "error" : "muted"}
           >
-            {password.length > 0 && password.length < 8
-              ? getPasswordLengthError(password)
-              : "Use pelo menos 8 caracteres."}
+            {password.length > 0 && Boolean(passwordError(password,accessProfile==="laboratory_capture"?"operator":accessProfile))
+              ? passwordError(password,accessProfile==="laboratory_capture"?"operator":accessProfile)
+              : accessProfile==="operator"||accessProfile==="laboratory_capture"?"Use 4 caracteres alfanuméricos ou senha de 8 a 100 caracteres.":"Use pelo menos 8 caracteres."}
           </small>
         </div>
         <div className="field">
@@ -274,9 +275,9 @@ function ChangePasswordModal({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const passwordError = getPasswordLengthError(password);
-    if (passwordError) {
-      setError(passwordError);
+    const passwordValidationError = passwordError(password,user.role,user.sectorCode);
+    if (passwordValidationError) {
+      setError(passwordValidationError);
       return;
     }
 
@@ -312,19 +313,19 @@ function ChangePasswordModal({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoFocus
-            minLength={8}
+            minLength={user.role==="operator"?4:8}
             required
             autoComplete="new-password"
-            aria-invalid={password.length > 0 && password.length < 8}
+            aria-invalid={password.length > 0 && Boolean(passwordError(password,user.role,user.sectorCode))}
             aria-describedby="change-password-help"
           />
           <small
             id="change-password-help"
-            className={password.length > 0 && password.length < 8 ? "error" : "muted"}
+            className={password.length > 0 && Boolean(passwordError(password,user.role,user.sectorCode)) ? "error" : "muted"}
           >
-            {password.length > 0 && password.length < 8
-              ? getPasswordLengthError(password)
-              : "Use pelo menos 8 caracteres."}
+            {password.length > 0 && Boolean(passwordError(password,user.role,user.sectorCode))
+              ? passwordError(password,user.role,user.sectorCode)
+              : user.role==="operator"?"Use 4 caracteres alfanuméricos ou senha de 8 a 100 caracteres.":"Use pelo menos 8 caracteres."}
           </small>
         </div>
         {error && <div className="error">{error}</div>}
@@ -355,14 +356,6 @@ function getUsernameValidationError(username: string): string | null {
   }
 
   return null;
-}
-
-function getPasswordLengthError(password: string): string | null {
-  if (password.length >= 8) return null;
-  if (password.length === 0) return "Informe uma senha com pelo menos 8 caracteres.";
-
-  const missing = 8 - password.length;
-  return `A senha precisa ter pelo menos 8 caracteres. Faltam ${missing} ${missing === 1 ? "caractere" : "caracteres"}.`;
 }
 
 function formatDate(iso: string): string {

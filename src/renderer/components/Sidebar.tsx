@@ -4,7 +4,7 @@ import type { User } from "../../shared/types";
 import { PortusLogo } from "./PortusLogo";
 import { UserBarcodeRegistration } from "./UserBarcodeRegistration";
 
-export type Route = "dashboard" | "products" | "history" | "settings";
+export type Route = "dashboard" | "products" | "history" | "settings" | "colorMonitor";
 
 interface Props {
   user: User;
@@ -18,6 +18,7 @@ const NAV: Array<{ key: Route; label: string; icon: React.ElementType; masterOnl
   { key: "dashboard", label: "Lotes Ativos", icon: LayoutDashboard },
   { key: "products", label: "Produtos", icon: Package, productsOnly: true },
   { key: "history", label: "Histórico", icon: Clock },
+  { key: "colorMonitor", label: "Monitoramento de Cor", icon: Clock, masterOnly: true },
   { key: "settings", label: "Configurações", icon: Settings, masterOnly: true },
 ];
 

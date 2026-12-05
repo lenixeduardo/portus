@@ -1,0 +1,59 @@
+[
+  {
+    "productId": "1",
+    "productCode": "DEMONSTRATIVO",
+    "description": "Synthetic",
+    "revision": 1,
+    "responsible": "PENDENTE",
+    "updatedAt": "2026-01-01",
+    "approved": false,
+    "finalMin": 0.99,
+    "finalMax": 1.05,
+    "finalTimeMin": 115,
+    "maxIntervalMin": 30,
+    "preparationMin": 3,
+    "safetyMin": 2,
+    "pairWindowMin": 5,
+    "lateToleranceMin": 2,
+    "minRate": 0.001,
+    "maxRate": 0.02,
+    "wavelengthNm": 610,
+    "stations": [
+      {
+        "stationId": "1",
+        "scaleId": "2",
+        "spectrometerId": "3"
+      }
+    ],
+    "stages": [
+      {
+        "minute": 0,
+        "min": 0.15,
+        "max": 0.17,
+        "timeToleranceMin": 5,
+        "colorTolerance": 0.01
+      },
+      {
+        "minute": 60,
+        "min": 0.635,
+        "max": 0.645,
+        "timeToleranceMin": 5,
+        "colorTolerance": 0.01
+      },
+      {
+        "minute": 100,
+        "min": 0.915,
+        "max": 0.925,
+        "timeToleranceMin": 5,
+        "colorTolerance": 0.01
+      },
+      {
+        "minute": 115,
+        "min": 0.99,
+        "max": 1.01,
+        "timeToleranceMin": 5,
+        "colorTolerance": 0.01
+      }
+    ]
+  }
+]

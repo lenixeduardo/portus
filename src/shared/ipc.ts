@@ -9,7 +9,10 @@ import type {
   User
 } from "./types";
 
+import type { ColorMonitorStatus } from "./color-monitor-ipc";
+
 export const IPC = {
+  colorMonitorStatus: "color-monitor:status",
   updatesCheck: "updates:check",
   updatesCheckNow: "updates:check-now",
   updatesVerify: "updates:verify",
@@ -337,6 +340,7 @@ export interface UpdateDownloadProgress {
 }
 
 export interface SerialReaderApi {
+  colorMonitor?: { status(): Promise<ServiceResult<ColorMonitorStatus>> };
   updates: {
     check(): Promise<AvailableUpdate | null>;
     checkNow(): Promise<ServiceResult<AvailableUpdate | null>>;

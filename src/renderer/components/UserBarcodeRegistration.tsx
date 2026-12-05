@@ -1,3 +1,4 @@
+import { passwordError } from "../../shared/operational-password";
 import React, { useCallback, useEffect, useState } from "react";
 import type { BarcodeUserProfile } from "../../shared/ipc";
 import type { User } from "../../shared/types";
@@ -98,15 +99,8 @@ export function UserBarcodeRegistration({
       setError("Informe o nome do usuário.");
       return;
     }
-    if (password.length < 8) {
-      const missing = 8 - password.length;
-      setError(
-        password.length === 0
-          ? "Informe uma senha para login manual com pelo menos 8 caracteres."
-          : `A senha precisa ter pelo menos 8 caracteres. Faltam ${missing} ${missing === 1 ? "caractere" : "caracteres"}.`
-      );
-      return;
-    }
+    const invalid=passwordError(password,"operator");
+    if(invalid){setError(invalid);return;}
 
     setSaving(true);
     setError(null);
@@ -187,19 +181,19 @@ export function UserBarcodeRegistration({
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="new-password"
-                  placeholder="Mínimo de 8 caracteres"
-                  minLength={8}
+                  placeholder="PIN de 4 caracteres ou senha"
+                  minLength={4}
                   required
-                  aria-invalid={password.length > 0 && password.length < 8}
+                  aria-invalid={password.length > 0 && Boolean(passwordError(password,"operator"))}
                   aria-describedby="barcode-user-password-help"
                 />
                 <small
                   id="barcode-user-password-help"
-                  className={password.length > 0 && password.length < 8 ? "error" : "muted"}
+                  className={password.length > 0 && Boolean(passwordError(password,"operator")) ? "error" : "muted"}
                 >
-                  {password.length > 0 && password.length < 8
-                    ? `A senha precisa ter pelo menos 8 caracteres. Faltam ${8 - password.length} ${8 - password.length === 1 ? "caractere" : "caracteres"}.`
-                    : "Use pelo menos 8 caracteres. O código de barras é uma credencial separada."}
+                  {password.length > 0 && Boolean(passwordError(password,"operator"))
+                    ? passwordError(password,"operator")
+                    : "Use 4 caracteres alfanuméricos ou senha de 8 a 100 caracteres. A etiqueta permanece separada."}
                 </small>
               </div>
 
