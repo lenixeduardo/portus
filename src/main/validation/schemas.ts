@@ -133,7 +133,16 @@ export const createUserSchema = z.object({
   sectorCode: z.enum(["PRODUCTION", "LABORATORY", "ADMIN"]).optional(),
   laboratoryProfile: z.enum(["capture"]).optional()
 }).superRefine((value, context) => {
-  if (!passwordAllowed(value.password,value.role,value.sectorCode)) context.addIssue({code:"custom",path:["password"],message:"Credencial incompatível com o perfil."});
+  if (!passwordAllowed(value.password, value.role, value.sectorCode)) {
+    const length = value.password.length;
+    context.addIssue({
+      code: "custom",
+      path: ["password"],
+      message: length > 4 && length < 8
+        ? "A senha precisa ter pelo menos 8 caracteres."
+        : "Credencial incompatível com o perfil."
+    });
+  }
   if (value.sectorCode === "ADMIN" && value.role !== "master") {
     context.addIssue({ code: "custom", path: ["sectorCode"], message: "Setor administrativo reservado ao Master." });
   }
