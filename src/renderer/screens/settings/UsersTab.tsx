@@ -161,9 +161,9 @@ function CreateUserModal({ onClose, onSaved, canCreateMaster }: { onClose: () =>
       return;
     }
 
-    const passwordError = passwordError(password,accessProfile==="laboratory_capture"?"operator":accessProfile);
-    if (passwordError) {
-      setError(passwordError);
+    const passwordValidationError = passwordError(password,accessProfile==="laboratory_capture"?"operator":accessProfile);
+    if (passwordValidationError) {
+      setError(passwordValidationError);
       return;
     }
 
@@ -275,9 +275,9 @@ function ChangePasswordModal({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const passwordError = passwordError(password,user.role,user.sectorCode);
-    if (passwordError) {
-      setError(passwordError);
+    const passwordValidationError = passwordError(password,user.role,user.sectorCode);
+    if (passwordValidationError) {
+      setError(passwordValidationError);
       return;
     }
 
