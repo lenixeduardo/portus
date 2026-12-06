@@ -7,3 +7,6 @@ Backtest: node backtest.mjs dataset.json, separar calibração e avaliação. Te
 
 ## Simulação Master
 Configurações > Simulação de Cor. Migration 037 guarda resultados sintéticos em color_monitor.simulation_runs; nenhuma escrita nas tabelas operacionais, perfis reais ou histórico real. O subprocesso usa o motor e lifecycle sem credenciais PostgreSQL. Limpeza restrita aos registros da conta Master. A interface de simulação não valida equipamentos físicos, nem substitui homologação real. Diagnóstico consulta perfis, última coleta e leituras elegíveis. Perfis industriais ainda exigem cadastro autorizado separado pelo registrador; nunca aprovar o perfil sintético.
+
+## Pareamento entre operadores — 06/12/2026
+Pesagem e absorbância podem ser registradas por operadores distintos. A identidade não é critério de rejeição. O par conserva weightOperatorId e colorOperatorId independentemente (null quando ausente); operatorId legado permanece para compatibilidade. Mantêm-se lote, produto, estação, equipamentos mapeados, setor PRODUCTION, sessão concluída, ordem temporal, janela, peso único válido e comprimento de onda. Registros históricos não são reescritos. A simulação inclui operadores distintos.

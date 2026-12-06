@@ -34,8 +34,7 @@ export function pairReadings(rows,p) {
     if(r.wavelengthNm==null||Number(r.wavelengthNm)!==p.wavelengthNm){issues.push({readingId:r.id,code:"WAVELENGTH_UNVERIFIED"});continue;}
     if(candidates.length!==1){issues.push({readingId:r.id,code:candidates.length?"AMBIGUOUS_WEIGHT":"MISSING_WEIGHT"});continue;}
     const w=candidates[0];if(w.value<=0){issues.push({readingId:r.id,code:"INVALID_WEIGHT"});continue;}
-    if(w.row.operatorId!=null&&r.operatorId!=null&&String(w.row.operatorId)!==String(r.operatorId)){issues.push({readingId:r.id,code:"OPERATOR_MISMATCH"});continue;}
-    pairs.push({batchId:r.batchId,productId:r.productId,stationId:r.stationId,weightReadingId:w.row.id,colorReadingId:r.id,scaleId:w.row.equipmentId,spectrometerId:r.equipmentId,weightAt:w.row.capturedAt,colorAt:r.capturedAt,weight:w.value,absorbance:v,operatorId:r.operatorId??w.row.operatorId??null});
+    pairs.push({batchId:r.batchId,productId:r.productId,stationId:r.stationId,weightReadingId:w.row.id,colorReadingId:r.id,scaleId:w.row.equipmentId,spectrometerId:r.equipmentId,weightAt:w.row.capturedAt,colorAt:r.capturedAt,weight:w.value,absorbance:v,weightOperatorId:w.row.operatorId??null,colorOperatorId:r.operatorId??null,operatorId:r.operatorId??w.row.operatorId??null});
   }
   for(const items of pending.values())for(const item of items)issues.push({readingId:item.row.id,code:"WEIGHT_WITHOUT_COLOR"});
   return {pairs,issues};

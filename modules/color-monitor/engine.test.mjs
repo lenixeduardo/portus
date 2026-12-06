@@ -86,3 +86,29 @@ test("falling series triggers immediate review",()=>{
  assert.equal(f.estimatedMaximumAt,null);
 });
 test("invalid forecast horizon rejected",()=>assert.throws(()=>validateProfile({...p,maxForecastMin:0})));
+
+test("different operators pair successfully with individual traceability",()=>{
+ const q=pairReadings([row(1,2,0,"1.25",{operatorId:"11"}),row(2,3,1,"0.16",{operatorId:"22"})],p);
+ assert.equal(q.pairs.length,1);
+ assert.equal(q.issues.length,0);
+ assert.equal(q.pairs[0].weightOperatorId,"11");
+ assert.equal(q.pairs[0].colorOperatorId,"22");
+ assert.equal(q.pairs[0].operatorId,"22");
+});
+test("unknown operator stays unknown without discarding valid capture",()=>{
+ const q=pairReadings([row(1,2,0,"1.25",{operatorId:null}),row(2,3,1,"0.16",{operatorId:"22"})],p);
+ assert.equal(q.pairs.length,1);
+ assert.equal(q.pairs[0].weightOperatorId,null);
+ assert.equal(q.pairs[0].colorOperatorId,"22");
+});
+test("different operators do not bypass ambiguous or expired weight rules",()=>{
+ const a=pairReadings([row(1,2,0,"1",{operatorId:"11"}),row(2,2,1,"2",{operatorId:"22"}),row(3,3,2,"0.16",{operatorId:"33"})],p);
+ assert.equal(a.pairs.length,0);assert.ok(a.issues.some(i=>i.code==="AMBIGUOUS_WEIGHT"));
+ const b=pairReadings([row(1,2,0,"1",{operatorId:"11"}),row(2,3,6,"0.16",{operatorId:"22"})],p);
+ assert.equal(b.pairs.length,0);assert.ok(b.issues.some(i=>i.code==="MISSING_WEIGHT"));
+});
+test("forecast accepts samples across operators",()=>{
+ const q=pairReadings([row(1,2,0,"1",{operatorId:"11"}),row(2,3,1,"0.16",{operatorId:"22"}),row(3,2,10,"1",{operatorId:"33"}),row(4,3,11,"0.24",{operatorId:"44"})],p);
+ assert.equal(q.pairs.length,2);
+ assert.equal(forecast(p,q.pairs,"2026-01-01T00:11:00Z","2026-01-01T00:00:00Z").confidence,"observed");
+});

@@ -24,7 +24,7 @@ export function simulate(input, start = Date.now()) {
  }
  function capture(minute,abs,invalid=false){
   const id=rows.length+1;
-  rows.push(row(id,2,at(minute-.1),weight),row(id+1,3,at(minute),abs,{wavelengthNm:invalid?null:wavelengthNm}));
+  rows.push(row(id,2,at(minute-.1),weight),row(id+1,3,at(minute),abs,{operatorId:"2",wavelengthNm:invalid?null:wavelengthNm}));
   cycle(minute);
  }
  capture(1,.16,scenario==="invalid");

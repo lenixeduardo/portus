@@ -10,3 +10,5 @@ test("overdue alarm",()=>{const s=simulate({...input,scenario:"pending"},start);
 test("late attendance",()=>assert.ok(simulate({...input,scenario:"late"},start).report.indicators.late>=1));
 test("invalid wavelength",()=>assert.ok(simulate({...input,scenario:"invalid"},start).issues.some(i=>i.code==="WAVELENGTH_UNVERIFIED")));
 test("rejects bad input",()=>assert.throws(()=>simulate({...input,weight:0},start)));
+
+test("simulation preserves separate operators",()=>{const s=simulate(input,start);const pairs=s.report.snapshot.payload.batches[0].pairs;assert.ok(pairs.length>0);assert.ok(pairs.every(p=>p.weightOperatorId==="1"&&p.colorOperatorId==="2"));});
