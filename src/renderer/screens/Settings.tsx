@@ -5,7 +5,9 @@ import { EquipmentsTab } from "./settings/EquipmentsTab";
 import { UsersTab } from "./settings/UsersTab";
 import { DatabaseUtilityTab } from "./settings/DatabaseUtilityTab";
 
-type Tab = "capture" | "equipments" | "users" | "database";
+import { ColorSimulationTab } from "./settings/ColorSimulationTab";
+
+type Tab = "capture" | "equipments" | "users" | "database" | "colorSimulation";
 
 interface Props {
   currentUser: User;
@@ -18,6 +20,7 @@ export function Settings({ currentUser }: Props) {
     { key: "capture", label: "Captura" },
     { key: "equipments", label: "Equipamentos" },
     { key: "database", label: "Banco de dados" },
+    ...(currentUser.role === "master" ? [{key:"colorSimulation" as Tab,label:"Simulação de Cor"}] : []),
     ...(currentUser.role === "admin" || currentUser.role === "master" ? [{ key: "users" as Tab, label: "Usuários" }] : []),
   ];
 
@@ -38,6 +41,7 @@ export function Settings({ currentUser }: Props) {
       <div className="tab-panel">
         {tab === "capture" && <CaptureSettingsTab />}
         {tab === "equipments" && <EquipmentsTab />}
+        {tab === "colorSimulation" && currentUser.role === "master" && <ColorSimulationTab key={currentUser.id} />}
         {tab === "database" && <DatabaseUtilityTab />}
         {tab === "users" && (currentUser.role === "admin" || currentUser.role === "master") && <UsersTab currentUser={currentUser} />}
       </div>

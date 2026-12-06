@@ -1,3 +1,4 @@
+import { logWarn, logInfo } from "./logger";
 import { app } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -20,11 +21,13 @@ export function startColorMonitorWorker(): void {
   const root=join(process.resourcesPath,"database","migration-runtime");
   const node=join(root,"node.exe"), script=join(root,"color-monitor","service.mjs");
   if(!url || !existsSync(node) || !existsSync(script)) {
-    console.error("[color-monitor] runtime ou banco central indisponível");
+    logWarn("color-monitor","Runtime ou banco central indisponível.");
     return;
   }
-  const current=spawn(node,[script],{env:{...process.env,PORTUS_DATABASE_URL:url},stdio:"ignore",windowsHide:true});
+  const current=spawn(node,[script],{env:{...process.env,PORTUS_DATABASE_URL:url},stdio:["ignore","pipe","pipe"],windowsHide:true});
   child=current;
+  current.stdout?.on("data",()=>logInfo("color-monitor","Ciclo do monitoramento concluído."));
+  current.stderr?.on("data",()=>logWarn("color-monitor","Ciclo do monitoramento falhou; verificar perfis, banco e serviço."));
   const restart=()=>{
     if(child!==current)return;
     child=undefined;
