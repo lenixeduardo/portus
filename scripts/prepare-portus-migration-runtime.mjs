@@ -1,7 +1,7 @@
 // Builds an offline migration runtime for the Windows PORTUS utility.
 // The legacy importer needs Node.js, pg and sql.js; installers must not
 // depend on npm or network access on the user's machine.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,4 +30,6 @@ if (!existsSync(join(destination,"node_modules","pg","package.json")) ||
     execFileSync("npm",npmArgs,{cwd:destination,stdio:"inherit",timeout:240000});
   }
 }
+// Reuse the offline Node/pg runtime; module imports resolve via parent node_modules.
+cpSync(join(root,"modules","color-monitor"),join(destination,"color-monitor"),{recursive:true});
 console.log("PORTUS migration runtime ready:",destination);

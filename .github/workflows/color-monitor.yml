@@ -4,6 +4,10 @@ on:
     paths:
       - 'modules/color-monitor/**'
       - '.github/workflows/color-monitor.yml'
+      - 'src/main/db/color-monitor-config.ts'
+      - 'src/main/ipc/color-monitor-handlers.ts'
+      - 'src/main/__tests__/color-monitor-config.test.ts'
+      - 'scripts/prepare-portus-migration-runtime.mjs'
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -15,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
       - run: node --test modules/color-monitor/*.test.mjs
       - run: for file in modules/color-monitor/*.mjs; do node --check "$file"; done
       - name: Guard operational screens and capture

@@ -67,6 +67,16 @@ jobs:
             throw "DB Utility empacotado nao conseguiu abrir a janela WinForms."
           }
 
+      - name: Verificar runtime de monitoramento empacotado
+        shell: pwsh
+        run: |
+          $root = "release/win-unpacked/resources/database/migration-runtime"
+          foreach ($file in @("node.exe","node_modules/pg/package.json","color-monitor/service.mjs","color-monitor/run.mjs","color-monitor/provision.mjs","color-monitor/store.sql","color-monitor/source-view.sql","color-monitor/configure-station.ps1","color-monitor/start-server.ps1")) {
+            if (-not (Test-Path -LiteralPath (Join-Path $root $file))) { throw "Color monitor resource missing: $file" }
+          }
+          & (Join-Path $root "node.exe") --check (Join-Path $root "color-monitor/service.mjs")
+          if ($LASTEXITCODE -ne 0) { throw "Invalid packaged color monitor service" }
+
       - name: Publicar instalável como artifact
         uses: actions/upload-artifact@v4
         with:
