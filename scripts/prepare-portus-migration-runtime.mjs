@@ -33,3 +33,9 @@ if (!existsSync(join(destination,"node_modules","pg","package.json")) ||
 // Reuse the offline Node/pg runtime; module imports resolve via parent node_modules.
 cpSync(join(root,"modules","color-monitor"),join(destination,"color-monitor"),{recursive:true});
 console.log("PORTUS migration runtime ready:",destination);
+
+if(process.platform==="win32"){
+ const csc=join(process.env.WINDIR||"C:/Windows","Microsoft.NET","Framework64","v4.0.30319","csc.exe");
+ const dir=join(destination,"color-monitor");
+ execFileSync(csc,["/nologo","/target:exe","/reference:System.ServiceProcess.dll","/reference:System.Security.dll","/out:"+join(dir,"PortusColorService.exe"),join(dir,"windows-service.cs")],{stdio:"inherit"});
+}

@@ -16,6 +16,7 @@ export const IPC = {
   colorSimulationRun: "color-monitor:simulation-run",
   colorSimulationClear: "color-monitor:simulation-clear",
   colorSimulationDiagnostic: "color-monitor:simulation-diagnostic",
+  colorMonitorOpen: "color-monitor:open",
   colorMonitorStatus: "color-monitor:status",
   updatesCheck: "updates:check",
   updatesCheckNow: "updates:check-now",
@@ -344,7 +345,7 @@ export interface UpdateDownloadProgress {
 }
 
 export interface SerialReaderApi {
-  colorMonitor?: { status(): Promise<ServiceResult<ColorMonitorStatus>>; simulate(input:SimulationInput):Promise<ServiceResult<SimulationResult>>; clearSimulation():Promise<ServiceResult<true>>; diagnostic():Promise<ServiceResult<ColorDiagnostic>> };
+  colorMonitor?: { onOpen?(callback:()=>void):Unsubscribe; status(): Promise<ServiceResult<ColorMonitorStatus>>; simulate(input:SimulationInput):Promise<ServiceResult<SimulationResult>>; clearSimulation():Promise<ServiceResult<true>>; diagnostic():Promise<ServiceResult<ColorDiagnostic>> };
   updates: {
     check(): Promise<AvailableUpdate | null>;
     checkNow(): Promise<ServiceResult<AvailableUpdate | null>>;
