@@ -65,9 +65,9 @@ test("cross batch",()=>assert.equal((()=>pairReadings([row(1,2,0,"1"),row(2,3,1,
 test("laboratory excluded",()=>assert.equal((()=>pairReadings([row(1,2,0,"1"),row(2,3,1,"0.16",{sector:"LABORATORY"})],p).pairs.length===0)(),true));
 test("unknown wavelength",()=>assert.equal((()=>pairReadings([row(1,2,0,"1"),row(2,3,1,"0.16",{wavelengthNm:null})],p).issues.some(x=>x.code==="WAVELENGTH_UNVERIFIED"))(),true));
 test("duplicates",()=>assert.equal((()=>{const r=row(1,2,0,"1");return pairReadings([r,r,row(2,3,1,"0.16")],p).pairs.length===1})(),true));
-test("forecast",()=>assert.equal((()=>{const q=pairReadings([row(1,2,0,"1"),row(2,3,1,"0.16"),row(3,2,10,"1"),row(4,3,11,"0.24")],p);const f=forecast(p,q.pairs,"2026-01-01T00:11:00Z","2026-01-01T00:00:00Z");return f.confidence==="observed"&&Date.parse(f.nextAnalysisAt)<=Date.parse("2026-01-01T00:41:00Z")})(),true));
+test("no forecast before third sample",()=>{const q=pairReadings([row(1,2,0,"1"),row(2,3,1,"0.16"),row(3,2,10,"1"),row(4,3,11,"0.24")],p);const f=forecast(p,q.pairs,"2026-01-01T00:11:00Z","2026-01-01T00:00:00Z");assert.equal(f.alarmAt,undefined);assert.equal(f.status,"COLLECTING_INITIAL_SAMPLES");});
 test("limit",()=>assert.equal((()=>forecast(p,pairReadings([row(1,2,0,"1"),row(2,3,1,"1.05")],p).pairs,"2026-01-01T00:01:00Z","2026-01-01T00:00:00Z").status==="LIMIT_REACHED")(),true));
-test("no samples",()=>assert.equal((()=>forecast(p,[],"2026-01-01T00:03:00Z","2026-01-01T00:00:00Z").overdue)(),true));
+test("no samples",()=>assert.equal((()=>forecast(p,[],"2026-01-01T00:03:00Z","2026-01-01T00:00:00Z").overdue)(),false));
 test("unapproved",()=>assert.equal((()=>{try{validateProfile({...p,approved:false});return false}catch{return true}})(),true));
 
 test("local regression is bounded by conservative historical rate",()=>{
@@ -79,10 +79,10 @@ test("local regression is bounded by conservative historical rate",()=>{
  assert.equal(f.estimatedMaximumAt,null);
 });
 test("falling series triggers immediate review",()=>{
- const q=pairReadings([row(1,2,0,"1"),row(2,3,1,"0.24"),row(3,2,10,"1"),row(4,3,11,"0.16")],p);
- const f=forecast(p,q.pairs,"2026-01-01T00:11:00Z","2026-01-01T00:00:00Z");
+ const q=pairReadings([row(1,2,0,"1"),row(2,3,1,"0.24"),row(3,2,10,"1"),row(4,3,11,"0.16"),row(5,2,20,"1"),row(6,3,21,"0.15")],p);
+ const f=forecast(p,q.pairs,"2026-01-01T00:21:00Z","2026-01-01T00:00:00Z");
  assert.equal(f.status,"REVIEW_REQUIRED");
- assert.ok(Date.parse(f.alarmAt)<=Date.parse("2026-01-01T00:11:00Z"));
+ assert.ok(Date.parse(f.alarmAt)<=Date.parse("2026-01-01T00:21:00Z"));
  assert.equal(f.estimatedMaximumAt,null);
 });
 test("invalid forecast horizon rejected",()=>assert.throws(()=>validateProfile({...p,maxForecastMin:0})));
@@ -110,5 +110,7 @@ test("different operators do not bypass ambiguous or expired weight rules",()=>{
 test("forecast accepts samples across operators",()=>{
  const q=pairReadings([row(1,2,0,"1",{operatorId:"11"}),row(2,3,1,"0.16",{operatorId:"22"}),row(3,2,10,"1",{operatorId:"33"}),row(4,3,11,"0.24",{operatorId:"44"})],p);
  assert.equal(q.pairs.length,2);
- assert.equal(forecast(p,q.pairs,"2026-01-01T00:11:00Z","2026-01-01T00:00:00Z").confidence,"observed");
+ assert.equal(forecast(p,q.pairs,"2026-01-01T00:11:00Z","2026-01-01T00:00:00Z").confidence,"none");
 });
+
+test("three lab weights then shared spectrometer are classified outside production",()=>{const q=pairReadings([row(1,2,0,"1"),row(2,3,1,"0.16"),row(3,2,2,"1",{sector:"LABORATORY"}),row(4,2,3,"1",{sector:"LABORATORY"}),row(5,2,4,"1",{sector:"LABORATORY"}),row(6,3,5,"0.99")],p);assert.equal(q.pairs.length,1);assert.equal(q.releaseReview,true);});

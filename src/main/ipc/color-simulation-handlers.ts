@@ -7,7 +7,7 @@ import type { SimulationResult, ColorDiagnostic } from "../../shared/color-simul
 import { getCurrentUser } from "../auth/auth-service";
 import { withCentralTransaction } from "../db/central-connection";
 import { requireAuth } from "./middleware";
-const schema=z.object({scenario:z.enum(["normal","late","pending","invalid"]),weight:z.number().positive().max(100000),wavelengthNm:z.number().positive().max(1500),stepMinutes:z.number().int().min(10).max(30)}).strict();
+const schema=z.object({scenario:z.enum(["normal","late","pending","invalid"]),weight:z.number().positive().max(100000),wavelengthNm:z.number().positive().max(1500),samples:z.array(z.object({minute:z.number().min(0).max(10080),absorbance:z.number().min(0).max(10)}).strict()).min(1).max(50)}).strict();
 let busy=false;
 function master(){const u=getCurrentUser();if(u?.role!=="master")throw Error("Acesso exclusivo do Master.");return u;}
 async function recheck(id:number,db:import("pg").PoolClient){

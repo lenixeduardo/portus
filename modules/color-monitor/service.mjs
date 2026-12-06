@@ -35,7 +35,7 @@ async function tick(){
   const {rows:versions}=await db.query("SELECT DISTINCT ON(product_id) profile FROM color_monitor.profiles ORDER BY product_id,revision DESC");
   const profiles=versions.map(x=>x.profile).filter(p=>p.approved===true);
   profiles.forEach(validateProfile);
-  if(!profiles.length)throw Error("No approved profiles");
+
   const report=await snapshot(profiles), now=report.generatedAt;
   const {rows:[snap]}=await db.query("INSERT INTO color_monitor.snapshots(observed_at,payload) VALUES($1,$2) RETURNING id",[now,report]);
   for(const batch of report.batches){
@@ -43,7 +43,8 @@ async function tick(){
    const profile=profiles.find(p=>String(p.productId)===String(batch.productId));
    if(!profile)continue;
    const f=batch.forecast,last=batch.pairs.at(-1);
-   const {rows:[pred]}=await db.query("INSERT INTO color_monitor.predictions(snapshot_id,batch_id,product_id,revision,evidence_key,payload) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id",[snap.id,batch.batchId,batch.productId,profile.revision,evidenceKey(batch),f]);
+   if(f.status==="FINAL_RELEASE_REVIEW")continue;
+   const {rows:[pred]}=f.alarmAt?await db.query("INSERT INTO color_monitor.predictions(snapshot_id,batch_id,product_id,revision,evidence_key,payload) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id",[snap.id,batch.batchId,batch.productId,profile.revision,evidenceKey(batch),f]):{rows:[]};
    const {rows:open}=await db.query("SELECT a.* FROM color_monitor.alarms a LEFT JOIN color_monitor.attendance t ON t.alarm_id=a.id WHERE a.batch_id=$1 AND a.product_id=$2 AND t.alarm_id IS NULL ORDER BY a.id",[batch.batchId,batch.productId]);
    let pending=false;
    for(const a of open){
