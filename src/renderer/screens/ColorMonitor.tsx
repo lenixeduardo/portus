@@ -13,6 +13,7 @@ export function ColorMonitor(){
  if(!data)return <p role="status">Consultando monitoramento…</p>;
  const labels=[["Alarmes",data.indicators.issued],["Atendidos",data.indicators.attended],["Pendentes",data.indicators.pending],["Vencidos",data.indicators.overdue],["Com atraso",data.indicators.late],["Atraso médio (s)",data.indicators.meanDelaySeconds]];
  return <div style={{display:"grid",gap:16}}>
+  {!data.snapshot && <p role="status">Aguardando primeira coleta do servidor e perfis de produto aprovados.</p>}
   <p role="status" className="muted">{data.stale?"ATENÇÃO: dados desatualizados. ":""}Piloto consultivo — última coleta: {fmt(data.snapshot?.observed_at)}</p>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:12}}>{labels.map(([label,value])=><div className="card" key={label} style={{padding:16}}><small>{label}</small><h2>{typeof value==="number"?Math.round(value):"—"}</h2></div>)}</div>
   <section className="card" style={{overflowX:"auto",padding:16}}><h2>Lotes acompanhados</h2><table className="data-table"><thead><tr><th>Lote</th><th>Absorbância</th><th>Estado</th><th>Próxima análise</th><th>Alarme</th></tr></thead><tbody>{(data.snapshot?.payload.batches??[]).map(b=><tr key={b.batchId}><td>{b.batchCode}</td><td>{b.pairs?.at(-1)?.absorbance??"—"}</td><td>{b.forecast?.status??b.status}</td><td>{fmt(b.forecast?.nextAnalysisAt)}</td><td>{fmt(b.forecast?.alarmAt)}</td></tr>)}</tbody></table></section>

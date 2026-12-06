@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ configured: false, mode: "server", backups: 0, exports: 0, pendingBackup: undefined as Promise<void> | undefined }));
+vi.mock("../color-monitor-worker", () => ({ startColorMonitorWorker: vi.fn(), stopColorMonitorWorker: vi.fn() }));
 vi.mock("electron", () => ({ app: { getPath: () => "C:/audit" } }));
 vi.mock("../db/central-connection", () => ({ isCentralDatabaseConfigured: () => state.configured }));
 vi.mock("../db/central-station-settings-repo", () => ({ getCentralStationSetting: async (key: string) => key === "installation_mode" ? state.mode : null }));

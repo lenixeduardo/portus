@@ -192,6 +192,19 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO :"app_user";
   finally { Remove-Item $grantFile -Force -ErrorAction SilentlyContinue }
   }
 
+  # Apply monitor grants on both existing and new installations; no new DB or password.
+  $colorGrantSql = @'
+GRANT USAGE ON SCHEMA portus_color, color_monitor TO :"app_user";
+GRANT SELECT ON portus_color.open_batch_readings TO :"app_user";
+GRANT SELECT ON ALL TABLES IN SCHEMA color_monitor TO :"app_user";
+GRANT INSERT ON color_monitor.snapshots, color_monitor.predictions, color_monitor.alarms, color_monitor.attendance TO :"app_user";
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA color_monitor TO :"app_user";
+'@
+  $colorGrantFile = Join-Path ([IO.Path]::GetTempPath()) ("portus-color-grants-" + [guid]::NewGuid() + ".sql")
+  Write-Utf8NoBom $colorGrantFile $colorGrantSql
+  try { Invoke-Psql $AdminUser $adminPassword $DatabaseName @("-v", "app_user=$AppUser", "-f", $colorGrantFile) }
+  finally { Remove-Item $colorGrantFile -Force -ErrorAction SilentlyContinue }
+
   if (-not $MigrationsOnly) {
     Invoke-Psql $AppUser $appPassword $DatabaseName @("-c", "SELECT current_database() AS database, current_user AS user;")
   }

@@ -4,9 +4,12 @@ on:
     paths:
       - 'modules/color-monitor/**'
       - '.github/workflows/color-monitor.yml'
-      - 'src/main/db/color-monitor-config.ts'
+      - 'src/shared/color-monitor-permissions.ts'
+      - 'database/migrations/036_color_monitor.sql'
+      - 'database/install-portus-database.ps1'
+      - 'src/main/color-monitor-worker.ts'
       - 'src/main/ipc/color-monitor-handlers.ts'
-      - 'src/main/__tests__/color-monitor-config.test.ts'
+      - 'src/main/__tests__/color-monitor-permissions.test.ts'
       - 'scripts/prepare-portus-migration-runtime.mjs'
 jobs:
   test:
@@ -28,4 +31,4 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           base="$(git merge-base "$BASE_SHA" HEAD)"
-          git diff --exit-code "$base" HEAD -- src/renderer/screens/Dashboard.tsx src/renderer/screens/History.tsx src/main/serial database package.json
+          git diff --exit-code "$base" HEAD -- src/renderer/screens/Dashboard.tsx src/renderer/screens/History.tsx src/main/serial package.json

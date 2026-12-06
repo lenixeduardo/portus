@@ -1,3 +1,4 @@
+import { startColorMonitorWorker, stopColorMonitorWorker } from "./color-monitor-worker";
 import { app } from "electron";
 import { join } from "node:path";
 import { isCentralDatabaseConfigured } from "./db/central-connection";
@@ -59,6 +60,7 @@ export function startServerRoutines(): Promise<void> {
     if (!isCentralDatabaseConfigured()) { stopServerRoutines(); return; }
     const server = (await getCentralStationSetting("installation_mode")) === "server";
     if (token !== generation) return;
+    if (server) startColorMonitorWorker(); else stopColorMonitorWorker();
     const backups = server || process.env.PORTUS_SERVER_BACKUP === "1";
     const exports = server || process.env.PORTUS_SERVER_AUTO_EXPORT === "1";
     if (!backups && backupTimer) { clearTimeout(backupTimer); backupTimer = undefined; }
@@ -74,6 +76,7 @@ export function startServerRoutines(): Promise<void> {
 
 export function stopServerRoutines(): void {
   generation++;
+  stopColorMonitorWorker();
   if (backupTimer) clearTimeout(backupTimer);
   if (exportTimer) clearTimeout(exportTimer);
   backupTimer = undefined;
