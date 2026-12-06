@@ -112,3 +112,5 @@ test("forecast accepts samples across operators",()=>{
  assert.equal(q.pairs.length,2);
  assert.equal(forecast(p,q.pairs,"2026-01-01T00:11:00Z","2026-01-01T00:00:00Z").confidence,"none");
 });
+
+test("three lab weights then shared spectrometer are classified outside production",()=>{const q=pairReadings([row(1,2,0,"1"),row(2,3,1,"0.16"),row(3,2,2,"1",{sector:"LABORATORY"}),row(4,2,3,"1",{sector:"LABORATORY"}),row(5,2,4,"1",{sector:"LABORATORY"}),row(6,3,5,"0.99")],p);assert.equal(q.pairs.length,1);assert.equal(q.releaseReview,true);});

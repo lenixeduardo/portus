@@ -1,3 +1,4 @@
+import { attachColorStandby, stopColorStandby } from "./color-monitor-standby";
 import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
 import { registerColorMonitorHandlers, closeColorMonitorPool } from "./ipc/color-monitor-handlers";
@@ -64,6 +65,7 @@ function createWindow() {
     }
   });
 
+  attachColorStandby(win,iconPath);
   win.webContents.on("preload-error", (_event, failedPreloadPath, error) => {
     console.error(`[main] preload failed: ${failedPreloadPath}`, error);
     logError("main:preload", `Falha ao carregar preload: ${failedPreloadPath}`, error);
@@ -92,6 +94,7 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  if(process.platform==="win32")app.setAppUserModelId("com.portus.app");
   // SQLite desativado no runtime. A importação dos bancos locais deve ser
   // executada ANTES do corte com scripts/import-legacy-to-postgres.mjs.
   if (isCentralDatabaseConfigured()) {
@@ -122,6 +125,7 @@ app.whenReady().then(async () => {
   createWindow();
 });
 
+app.on("before-quit", stopColorStandby);
 app.on("before-quit", stopServerRoutines);
 app.on("before-quit", () => { void closeColorMonitorPool(); });
 

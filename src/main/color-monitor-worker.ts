@@ -1,6 +1,6 @@
 import { logWarn, logInfo } from "./logger";
 import { app } from "electron";
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { getCentralDatabaseUrl } from "./db/central-connection";
@@ -17,6 +17,8 @@ export function startColorMonitorWorker(): void {
   if(!app.isPackaged || process.platform!=="win32")return;
   enabled=true;
   if(child || retry)return;
+  // Once registered, SCM owns the worker even if the service is stopped for maintenance.
+  try { execFileSync("sc.exe",["qc","PortusColorMonitor"],{windowsHide:true,stdio:"ignore",timeout:3000});return; } catch(error) { if((error as {status?:number}).status!==1060){logWarn("color-monitor","Não foi possível verificar serviço Windows; worker local não iniciado.");return;} }
   const url=getCentralDatabaseUrl();
   const root=join(process.resourcesPath,"database","migration-runtime");
   const node=join(root,"node.exe"), script=join(root,"color-monitor","service.mjs");

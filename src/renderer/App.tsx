@@ -66,6 +66,10 @@ export function App() {
   );
 
   useEffect(() => {
+    return window.api?.colorMonitor?.onOpen?.(()=>{if(canAccessColorMonitor(user))setRoute("colorMonitor");});
+  },[user]);
+
+  useEffect(() => {
     if (!window.api?.capture?.onEnded) return;
     let active = true;
     const unsubscribe = window.api.capture.onEnded(event => {

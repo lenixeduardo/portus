@@ -29,7 +29,7 @@ export function pairReadings(rows,p) {
       const state=labRuns.get(lot)??{weights:[],confirmed:false};
       if(labScale&&parseReading(r.value)>0&&!r.parseError&&!state.confirmed){
         state.weights.push(r.id);labRuns.set(lot,state);
-      }else if(!state.confirmed){labRuns.delete(lot);}
+      }else if(state.weights.length>=3&&anySpectro){state.confirmed=true;labRuns.set(lot,state);release.add(lot);issues.push({readingId:r.id,code:"POSSIBLE_FINAL_RELEASE"});}else if(!state.confirmed){labRuns.delete(lot);}
       continue;
     }
     if(r.sector!=="PRODUCTION")continue;

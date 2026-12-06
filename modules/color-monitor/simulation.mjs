@@ -1,7 +1,7 @@
 import {validateProfile,pairReadings,forecast} from "./engine.mjs";
 import {attendance,evidenceKey,summarize,ms} from "./lifecycle.mjs";
 export function simulate(input, start = Date.now()) {
- const {scenario,weight,wavelengthNm,stepMinutes,samples}=input;
+ const {scenario,weight,wavelengthNm,samples}=input;
  if(!["normal","late","pending","invalid"].includes(scenario)||!Number.isFinite(weight)||weight<=0||weight>100000||!Number.isFinite(wavelengthNm)||wavelengthNm<=0||wavelengthNm>1500||!Array.isArray(samples)||samples.length<1||samples.length>50||samples.some((s,i)=>!Number.isFinite(s.minute)||s.minute<0||s.minute>10080||!Number.isFinite(s.absorbance)||s.absorbance<0||s.absorbance>10||(i===0?s.minute!==0:s.minute<=samples[i-1].minute)))throw Error("Invalid simulation input");
  const p=validateProfile({productId:"1",productCode:"SIMULACAO",description:"Dados sintéticos",revision:1,responsible:"SIMULACAO",updatedAt:new Date(start).toISOString(),approved:true,finalMin:.99,finalMax:1.05,finalTimeMin:300,maxIntervalMin:30,preparationMin:3,safetyMin:2,pairWindowMin:5,lateToleranceMin:2,minRate:.001,maxRate:.02,wavelengthNm,stations:[{stationId:"1",scaleId:"2",spectrometerId:"3"}],stages:[{minute:0,min:.15,max:.17,timeToleranceMin:5,colorTolerance:.01},{minute:60,min:.635,max:.645,timeToleranceMin:5,colorTolerance:.01},{minute:115,min:.99,max:1.01,timeToleranceMin:5,colorTolerance:.01}]});
  const at=m=>new Date(start+m*60000).toISOString(), openedAt=at(0), rows=[],alarms=[],history=[],steps=[],seen=new Set();

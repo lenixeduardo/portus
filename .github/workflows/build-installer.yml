@@ -71,7 +71,7 @@ jobs:
         shell: pwsh
         run: |
           $root = "release/win-unpacked/resources/database/migration-runtime"
-          foreach ($file in @("node.exe","node_modules/pg/package.json","color-monitor/service.mjs","color-monitor/run.mjs","color-monitor/register-profile.mjs","color-monitor/simulation-cli.mjs","color-monitor/simulation.mjs")) {
+          foreach ($file in @("node.exe","node_modules/pg/package.json","color-monitor/service.mjs","color-monitor/run.mjs","color-monitor/register-profile.mjs","color-monitor/simulation-cli.mjs","color-monitor/simulation.mjs","color-monitor/PortusColorService.exe","color-monitor/install-windows-service.ps1")) {
             if (-not (Test-Path -LiteralPath (Join-Path $root $file))) { throw "Color monitor resource missing: $file" }
           }
           & (Join-Path $root "node.exe") --check (Join-Path $root "color-monitor/service.mjs")
