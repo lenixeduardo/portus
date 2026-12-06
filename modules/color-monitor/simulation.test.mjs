@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {simulate} from "./simulation.mjs";
-const input={scenario:"normal",weight:1.25,wavelengthNm:610,stepMinutes:10};
+const input={scenario:"normal",weight:1.25,wavelengthNm:610,samples:[{minute:0,absorbance:.16},{minute:10,absorbance:.24},{minute:20,absorbance:.32}]};
 const start=Date.UTC(2026,0,1);
 test("uses engine and lifecycle with isolated synthetic captures",()=>{
  const s=simulate(input,start);assert.equal(s.synthetic,true);assert.ok(s.report.snapshot.payload.batches[0].pairs.length>=2);assert.ok(s.report.history.length);assert.ok(s.report.indicators.attended>=1);

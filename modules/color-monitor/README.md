@@ -10,3 +10,6 @@ Configurações > Simulação de Cor. Migration 037 guarda resultados sintético
 
 ## Pareamento entre operadores — 06/12/2026
 Pesagem e absorbância podem ser registradas por operadores distintos. A identidade não é critério de rejeição. O par conserva weightOperatorId e colorOperatorId independentemente (null quando ausente); operatorId legado permanece para compatibilidade. Mantêm-se lote, produto, estação, equipamentos mapeados, setor PRODUCTION, sessão concluída, ordem temporal, janela, peso único válido e comprimento de onda. Registros históricos não são reescritos. A simulação inclui operadores distintos.
+
+## Revisão absorbância
+Ver docs/color-monitor-absorbance-revision.md. Gerar candidato offline: node reference-candidate-cli.mjs dataset.json; entrada {lots,policy}, sem aprovação automática. A migration 038 é necessária para observar capturas de laboratório. A configuração laboratoryScaleIds precisa refletir equipamentos reais.

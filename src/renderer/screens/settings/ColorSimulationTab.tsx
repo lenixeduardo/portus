@@ -2,7 +2,7 @@ import {useState} from "react";
 import type {SimulationInput, SimulationResult, ColorDiagnostic} from "../../../shared/color-simulation";
 const fmt=(s?:string|null)=>s?new Date(s).toLocaleString("pt-BR"):"—";
 export function ColorSimulationTab(){
- const [input,setInput]=useState<SimulationInput>({scenario:"normal",weight:1.25,wavelengthNm:610,stepMinutes:10});
+ const [input,setInput]=useState<SimulationInput>({scenario:"normal",weight:1.25,wavelengthNm:610,samples:[{minute:0,absorbance:.16},{minute:10,absorbance:.24},{minute:20,absorbance:.32}]});
  const [result,setResult]=useState<SimulationResult|null>(null),[diagnostic,setDiagnostic]=useState<ColorDiagnostic|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[confirmClear,setConfirmClear]=useState(false);
  async function action(kind:"run"|"clear"|"diagnostic"){
   const api=window.api.colorMonitor;if(!api){setMessage("Atualize o PORTUS.");return;}
@@ -20,10 +20,14 @@ export function ColorSimulationTab(){
  <p role="status">Dados sintéticos. Não gera lotes industriais, não aciona equipamentos e não altera indicadores reais.</p>
  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
  <label>Cenário<select value={input.scenario} disabled={busy} onChange={e=>setInput({...input,scenario:e.target.value as SimulationInput["scenario"]})}><option value="normal">Crescimento e atendimento</option><option value="late">Atendimento com atraso</option><option value="pending">Alarme vencido</option><option value="invalid">Comprimento de onda inválido</option></select></label>
- <label>Pesagem simulada<input type="number" min=".01" step=".01" value={input.weight} disabled={busy} onChange={e=>setInput({...input,weight:Number(e.target.value)})}/></label>
+ <label>Pesagem de referência (não determina a cor)<input type="number" min=".01" step=".01" value={input.weight} disabled={busy} onChange={e=>setInput({...input,weight:Number(e.target.value)})}/></label>
  <label>Comprimento de onda (nm)<input type="number" min="1" max="1500" value={input.wavelengthNm} disabled={busy} onChange={e=>setInput({...input,wavelengthNm:Number(e.target.value)})}/></label>
- <label>Intervalo simulado (min)<input type="number" min="10" max="30" value={input.stepMinutes} disabled={busy} onChange={e=>setInput({...input,stepMinutes:Number(e.target.value)})}/></label>
+
  </div>
+ <h3>Amostras de absorbância</h3>
+ <p>Tempo zero = primeira leitura válida. Informe o tempo acumulado real de cada amostra.</p>
+ {input.samples.map((s,i)=><div key={i} style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><span>{i+1}ª</span><label>Minutos<input type="number" min="0" step=".01" disabled={busy||i===0} value={s.minute} onChange={e=>setInput({...input,samples:input.samples.map((x,j)=>j===i?{...x,minute:Number(e.target.value)}:x)})}/></label><label>Absorbância<input type="number" min="0" step=".001" disabled={busy} value={s.absorbance} onChange={e=>setInput({...input,samples:input.samples.map((x,j)=>j===i?{...x,absorbance:Number(e.target.value)}:x)})}/></label></div>)}
+ <div><button disabled={busy||input.samples.length>=50} onClick={()=>setInput({...input,samples:[...input.samples,{minute:input.samples.at(-1)!.minute+10,absorbance:input.samples.at(-1)!.absorbance}]})}>Adicionar amostra</button> <button disabled={busy||input.samples.length<=1} onClick={()=>setInput({...input,samples:input.samples.slice(0,-1)})}>Remover última</button></div>
  <p className="muted">Produto, estação, balança e espectrofotômetro fictícios. Perfil de referência sintético, sem aprovação industrial.</p>
  <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
  <button disabled={busy} onClick={()=>void action("run")}>Executar simulação acelerada</button>

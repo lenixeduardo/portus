@@ -10,7 +10,7 @@ for(const b of data.batches){
  const p=profiles.get(String(b.productId));if(!p)continue;
  if(!Array.isArray(b.rows)||b.rows.some(r=>String(r.batchId)!==String(b.batchId)||String(r.productId)!==String(b.productId)))throw Error("Mixed lot");
  const {pairs,issues}=pairReadings(b.rows,p);pairs.sort((a,b)=>ms(a.colorAt)-ms(b.colorAt));
- for(let i=1;i<pairs.length;i++){
+ for(let i=3;i<pairs.length;i++){
   const history=pairs.slice(0,i),last=history.at(-1),next=pairs[i];
   const f=forecast(p,history,last.colorAt,b.openedAt);
   const minutes=(ms(next.colorAt)-ms(last.colorAt))/60000;

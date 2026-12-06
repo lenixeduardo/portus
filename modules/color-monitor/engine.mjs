@@ -17,11 +17,28 @@ export function parseReading(v) { if(typeof v!=="string"||! /^(?:\d+(?:[.,]\d+)?
 
 export function pairReadings(rows,p) {
   validateProfile(p);
-  const pairs=[],issues=[],pending=new Map(),seen=new Set();
+  const pairs=[],issues=[],pending=new Map(),seen=new Set(),labRuns=new Map(),release=new Set();
   const sorted=[...rows].sort((a,b)=>Date.parse(a.capturedAt)-Date.parse(b.capturedAt)||String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
   for(const r of sorted){
     if(seen.has(String(r.id)))continue; seen.add(String(r.id));
-    if(r.sector!=="PRODUCTION"||r.sessionStatus!=="completed")continue;
+    if(r.sessionStatus!=="completed")continue;
+    const lot=JSON.stringify([String(r.batchId),String(r.productId)]);
+    const labScale=(p.laboratoryScaleIds??[]).some(id=>String(id)===String(r.equipmentId))||p.stations.some(s=>String(s.scaleId)===String(r.equipmentId));
+    const anySpectro=p.stations.some(s=>String(s.spectrometerId)===String(r.equipmentId));
+    if(r.sector==="LABORATORY"){
+      const state=labRuns.get(lot)??{weights:[],confirmed:false};
+      if(labScale&&parseReading(r.value)>0&&!r.parseError&&!state.confirmed){
+        state.weights.push(r.id);labRuns.set(lot,state);
+      }else if(!state.confirmed){labRuns.delete(lot);}
+      continue;
+    }
+    if(r.sector!=="PRODUCTION")continue;
+    const lab=labRuns.get(lot);
+    if(lab?.weights.length>=3&&anySpectro){
+      lab.confirmed=true;release.add(lot);issues.push({readingId:r.id,code:"POSSIBLE_FINAL_RELEASE"});continue;
+    }
+    if(lab?.confirmed){issues.push({readingId:r.id,code:"FINAL_RELEASE_REVIEW"});continue;}
+    labRuns.delete(lot);
     const mapping=p.stations.find(s=>String(s.stationId)===String(r.stationId));if(!mapping)continue;
     const scale=String(r.equipmentId)===String(mapping.scaleId), spectro=String(r.equipmentId)===String(mapping.spectrometerId);
     if(!scale&&!spectro)continue;
@@ -37,7 +54,16 @@ export function pairReadings(rows,p) {
     pairs.push({batchId:r.batchId,productId:r.productId,stationId:r.stationId,weightReadingId:w.row.id,colorReadingId:r.id,scaleId:w.row.equipmentId,spectrometerId:r.equipmentId,weightAt:w.row.capturedAt,colorAt:r.capturedAt,weight:w.value,absorbance:v,weightOperatorId:w.row.operatorId??null,colorOperatorId:r.operatorId??null,operatorId:r.operatorId??w.row.operatorId??null});
   }
   for(const items of pending.values())for(const item of items)issues.push({readingId:item.row.id,code:"WEIGHT_WITHOUT_COLOR"});
-  return {pairs,issues};
+  const ordered=pairs.sort((a,b)=>Date.parse(a.colorAt)-Date.parse(b.colorAt));
+  const byLot=new Map();
+  for(const sample of ordered){
+    const key=JSON.stringify([String(sample.batchId),String(sample.productId)]);
+    const list=byLot.get(key)??[];
+    if(list.length&&Date.parse(sample.colorAt)<=Date.parse(list.at(-1).colorAt)){issues.push({readingId:sample.colorReadingId,code:"NON_INCREASING_TIME"});continue;}
+    list.push(sample);byLot.set(key,list);
+  }
+  const numbered=[...byLot.values()].flatMap(list=>list.map((s,i)=>({...s,sampleNumber:i+1,elapsedMinutes:(Date.parse(s.colorAt)-Date.parse(list[0].colorAt))/60000,intervalMinutes:i?(Date.parse(s.colorAt)-Date.parse(list[i-1].colorAt))/60000:null,velocityPerHour:i?(s.absorbance-list[i-1].absorbance)/((Date.parse(s.colorAt)-Date.parse(list[i-1].colorAt))/3600000):null})));
+  return {pairs:numbered,issues,releaseReview:release.size>0};
 }
 
 // Fit a local least-squares slope to the most recent five samples.
@@ -59,14 +85,14 @@ export function forecast(p,pairs,now,openedAt) {
   if(samples.some(s=>!Number.isFinite(Date.parse(s.colorAt))||Date.parse(s.colorAt)>nowMs||Date.parse(s.colorAt)<start||!Number.isFinite(s.absorbance)||s.absorbance<0)||new Set(samples.map(s=>String(s.batchId))).size>1||samples.some(s=>String(s.productId)!==String(p.productId)))throw Error("Invalid sample series");
   const iso=t=>new Date(t).toISOString(), minute=60000, latest=samples.at(-1);
   const lead=p.preparationMin+p.safetyMin;
-  if(!latest)return {status:"AWAITING_FIRST_ANALYSIS",nextAnalysisAt:iso(start),alarmAt:iso(start-lead*minute),overdue:nowMs>start+p.lateToleranceMin*minute,confidence:"none",model:"rev02-local-v2"};
+  if(samples.length<3)return {status:latest&&latest.absorbance>=p.finalMax?"LIMIT_REACHED":latest?"COLLECTING_INITIAL_SAMPLES":"AWAITING_FIRST_ANALYSIS",sampleCount:samples.length,overdue:false,confidence:"none",model:"rev03-absorbance",advisoryOnly:true};
   const last=Date.parse(latest.colorAt), a=latest.absorbance, previous=samples.at(-2);
   const elapsed=(last-Date.parse(samples[0].colorAt))/minute;
   const stage=p.stages.find(s=>s.minute>elapsed);
   const referenceIndex=stage?p.stages.indexOf(stage):p.stages.length-1;
   const right=p.stages[referenceIndex],left=p.stages[referenceIndex-1];
   const referenceRate=((right.min+right.max)-(left.min+left.max))/2/(right.minute-left.minute);
-  const observed=localRate(samples);
+  const observed=(a-previous.absorbance)/((last-Date.parse(previous.colorAt))/minute);
   const recent=samples.slice(-5);
   const monotonic=recent.every((s,i)=>i===0||(Date.parse(s.colorAt)>Date.parse(recent[i-1].colorAt)&&s.absorbance>=recent[i-1].absorbance));
   const reliable=monotonic&&observed!==null&&Number.isFinite(observed)&&observed>0&&observed>=p.minRate&&observed<=p.maxRate;
@@ -85,6 +111,7 @@ export function forecast(p,pairs,now,openedAt) {
   let alarm=due-lead*minute;
   const expectedStage=[...p.stages].reverse().find(s=>s.minute<=elapsed+s.timeToleranceMin);
   if(expectedStage&&Math.abs(elapsed-expectedStage.minute)<=expectedStage.timeToleranceMin&&(a<expectedStage.min-expectedStage.colorTolerance||a>expectedStage.max+expectedStage.colorTolerance))anomalies.push("REFERENCE_DEVIATION");
+  if(expectedStage&&a>expectedStage.max+expectedStage.colorTolerance)anomalies.push("POSSIBLE_SKIPPED_ANALYSIS_REVIEW");
   if(anomalies.length||a>=p.finalMin)alarm=Math.min(nowMs,alarm);
-  return {model:"rev02-local-v2",revision:p.revision,advisoryOnly:true,status:a>=p.finalMax?"LIMIT_REACHED":a>=p.finalMin?"FINAL_RANGE_REVIEW":anomalies.length?"REVIEW_REQUIRED":nowMs>=alarm?"ALARM_DUE":"MONITORING",confidence:reliable?"observed":"reference-conservative",observedRate:Number.isFinite(observed)?observed:null,planningRate:rate,nextAnalysisAt:iso(due),alarmAt:iso(alarm),estimatedMaximumAt:reliable&&atMax-last<=horizon*minute?iso(atMax):null,estimatedFinalAt:reliable&&a<p.finalMin&&(p.finalMin-a)/rate<=horizon?iso(last+(p.finalMin-a)/rate*minute):null,overdue:nowMs>alarm+p.lateToleranceMin*minute,anomalies};
+  return {model:"rev03-absorbance",sampleCount:samples.length,velocityPerHour:observed*60,previousVelocityPerHour:(previous.absorbance-samples.at(-3).absorbance)/((Date.parse(previous.colorAt)-Date.parse(samples.at(-3).colorAt))/3600000),revision:p.revision,advisoryOnly:true,status:a>=p.finalMax?"LIMIT_REACHED":a>=p.finalMin?"FINAL_RANGE_REVIEW":anomalies.length?"REVIEW_REQUIRED":nowMs>=alarm?"ALARM_DUE":"MONITORING",confidence:reliable?"observed":"reference-conservative",observedRate:Number.isFinite(observed)?observed:null,planningRate:rate,nextAnalysisAt:iso(due),alarmAt:iso(alarm),estimatedMaximumAt:reliable&&atMax-last<=horizon*minute?iso(atMax):null,estimatedFinalAt:reliable&&a<p.finalMin&&(p.finalMin-a)/rate<=horizon?iso(last+(p.finalMin-a)/rate*minute):null,overdue:nowMs>alarm+p.lateToleranceMin*minute,anomalies};
 }
