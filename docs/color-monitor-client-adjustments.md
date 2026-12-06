@@ -9,3 +9,6 @@ Fonte: transcrição WhatsApp fornecida pelo usuário. Tela adicional dentro do 
 
 ## Diretriz corrigida — 06/12/2026
 Substitui os itens 1 e 6 quanto ao banco e acesso: PostgreSQL central existente, migration 036, acesso exclusivo PRODUCTION (inclusive operadores), sem variável adicional. O serviço usa a instalação servidor existente. Nenhuma alteração em telas operacionais.
+
+## Revisão de permissões — 06/12/2026
+Substitui a restrição exclusiva por setor: Master e Supervisor podem consultar o monitoramento em qualquer setor, inclusive Laboratório. Operador somente PRODUCTION. Perfil admin legado mantém a regra anterior (PRODUCTION). Banco central único e migration 036 permanecem inalterados.
