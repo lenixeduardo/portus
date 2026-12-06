@@ -1,5 +1,6 @@
 import React from "react";
 import { LayoutDashboard, Package, Clock, Settings, Bug, LogOut } from "lucide-react";
+import { canAccessColorMonitor } from "../../shared/color-monitor-permissions";
 import type { User } from "../../shared/types";
 import { PortusLogo } from "./PortusLogo";
 import { UserBarcodeRegistration } from "./UserBarcodeRegistration";
@@ -18,12 +19,13 @@ const NAV: Array<{ key: Route; label: string; icon: React.ElementType; masterOnl
   { key: "dashboard", label: "Lotes Ativos", icon: LayoutDashboard },
   { key: "products", label: "Produtos", icon: Package, productsOnly: true },
   { key: "history", label: "Histórico", icon: Clock },
-  { key: "colorMonitor", label: "Monitoramento de Cor", icon: Clock, masterOnly: true },
+  { key: "colorMonitor", label: "Monitoramento de Cor", icon: Clock },
   { key: "settings", label: "Configurações", icon: Settings, masterOnly: true },
 ];
 
 export function Sidebar({ user, current, onNavigate, onLogout, onReportError }: Props) {
   const visibleNav = NAV.filter((item) =>
+    (item.key !== "colorMonitor" || canAccessColorMonitor(user)) &&
     (!item.masterOnly || user.role === "master") &&
     (!item.productsOnly || user.role === "master" || user.role === "supervisor")
   );

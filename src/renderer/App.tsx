@@ -7,6 +7,7 @@ import { InitialSetup } from "./screens/InitialSetup";
 import { Sidebar, type Route } from "./components/Sidebar";
 import { Dashboard } from "./screens/Dashboard";
 import { Products } from "./screens/Products";
+import { canAccessColorMonitor } from "../shared/color-monitor-permissions";
 import { ColorMonitor } from "./screens/ColorMonitor";
 import { History } from "./screens/History";
 import { Settings } from "./screens/Settings";
@@ -199,7 +200,7 @@ export function App() {
   }
 
   useEffect(() => {
-    if (user && user.role !== "master" && (route === "settings" || route === "colorMonitor")) setRoute("dashboard");
+    if (user && ((route === "settings" && user.role !== "master") || (route === "colorMonitor" && !canAccessColorMonitor(user)))) setRoute("dashboard");
   }, [user, route]);
 
   async function handleLogout() {
@@ -277,7 +278,7 @@ export function App() {
             {route === "products" && <Products />}
             {route === "settings" && user.role === "master" && <Settings currentUser={user} />}
             {route === "history" && <History user={user} />}
-            {route === "colorMonitor" && user.role === "master" && <ColorMonitor key={user.id} />}
+            {route === "colorMonitor" && canAccessColorMonitor(user) && <ColorMonitor key={user.id} />}
           </div>
         </div>
       </div>

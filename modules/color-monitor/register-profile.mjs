@@ -1,8 +1,8 @@
 import pg from "pg";
 import {readFile} from "node:fs/promises";
 import {validateProfile} from "./engine.mjs";
-const url=process.env.PORTUS_COLOR_REGISTRAR_URL;
-if(!url||!process.argv[2])throw Error("Registrar URL and profile file required");
+const url=process.env.PORTUS_DATABASE_URL;
+if(!url||!process.argv[2])throw Error("Authorized DBA connection to PORTUS and profile file required");
 const p=JSON.parse(await readFile(process.argv[2],"utf8"));
 if(!p||typeof p.approved!=="boolean")throw Error("Explicit approval status required");
 validateProfile({...p,approved:true});

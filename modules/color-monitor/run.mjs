@@ -2,12 +2,12 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { validateProfile, pairReadings, forecast } from "./engine.mjs";
 const configPath=process.argv[2];
-if(!configPath || !process.env.PORTUS_COLOR_DATABASE_URL) throw Error("Provide profile file and dedicated PORTUS_COLOR_DATABASE_URL");
+if(!configPath || !process.env.PORTUS_DATABASE_URL) throw Error("Provide profile file and PORTUS_DATABASE_URL");
 const profiles=JSON.parse(await readFile(configPath,"utf8"));
 if(!Array.isArray(profiles)||!profiles.length)throw Error("No approved profiles");
 const byProduct=new Map();
 for(const p of profiles){validateProfile(p);if(byProduct.has(String(p.productId)))throw Error("Multiple active profiles");byProduct.set(String(p.productId),p);}
-const client=new pg.Client({connectionString:process.env.PORTUS_COLOR_DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:15000,application_name:"portus-color-readonly"});
+const client=new pg.Client({connectionString:process.env.PORTUS_DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:15000,application_name:"portus-color-readonly"});
 try{
  await client.connect();
  await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
