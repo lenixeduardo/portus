@@ -9,9 +9,13 @@ import type {
   User
 } from "./types";
 
+import type { SimulationInput, SimulationResult, ColorDiagnostic } from "./color-simulation";
 import type { ColorMonitorStatus } from "./color-monitor-ipc";
 
 export const IPC = {
+  colorSimulationRun: "color-monitor:simulation-run",
+  colorSimulationClear: "color-monitor:simulation-clear",
+  colorSimulationDiagnostic: "color-monitor:simulation-diagnostic",
   colorMonitorStatus: "color-monitor:status",
   updatesCheck: "updates:check",
   updatesCheckNow: "updates:check-now",
@@ -340,7 +344,7 @@ export interface UpdateDownloadProgress {
 }
 
 export interface SerialReaderApi {
-  colorMonitor?: { status(): Promise<ServiceResult<ColorMonitorStatus>> };
+  colorMonitor?: { status(): Promise<ServiceResult<ColorMonitorStatus>>; simulate(input:SimulationInput):Promise<ServiceResult<SimulationResult>>; clearSimulation():Promise<ServiceResult<true>>; diagnostic():Promise<ServiceResult<ColorDiagnostic>> };
   updates: {
     check(): Promise<AvailableUpdate | null>;
     checkNow(): Promise<ServiceResult<AvailableUpdate | null>>;

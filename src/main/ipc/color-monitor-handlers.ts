@@ -1,3 +1,4 @@
+import { registerColorSimulationHandlers } from "./color-simulation-handlers";
 import { ipcMain } from "electron";
 import { withCentralTransaction } from "../db/central-connection";
 import { canAccessColorMonitor } from "../../shared/color-monitor-permissions";
@@ -7,6 +8,7 @@ import { getCurrentUser } from "../auth/auth-service";
 import { requireAuth } from "./middleware";
 export async function closeColorMonitorPool() { /* central pool is closed by application lifecycle */ }
 export function registerColorMonitorHandlers(){
+ registerColorSimulationHandlers();
  ipcMain.handle(IPC.colorMonitorStatus,requireAuth(async ():Promise<ServiceResult<ColorMonitorStatus>>=>{
   const actor=getCurrentUser();
   if(!actor || !canAccessColorMonitor(actor))return {ok:false,error:"Acesso permitido a Master, Supervisor e usuários autorizados da produção."};

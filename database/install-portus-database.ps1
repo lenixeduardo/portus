@@ -199,6 +199,7 @@ GRANT SELECT ON portus_color.open_batch_readings TO :"app_user";
 GRANT SELECT ON ALL TABLES IN SCHEMA color_monitor TO :"app_user";
 GRANT INSERT ON color_monitor.snapshots, color_monitor.predictions, color_monitor.alarms, color_monitor.attendance TO :"app_user";
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA color_monitor TO :"app_user";
+GRANT INSERT, DELETE ON color_monitor.simulation_runs TO :"app_user";
 '@
   $colorGrantFile = Join-Path ([IO.Path]::GetTempPath()) ("portus-color-grants-" + [guid]::NewGuid() + ".sql")
   Write-Utf8NoBom $colorGrantFile $colorGrantSql
