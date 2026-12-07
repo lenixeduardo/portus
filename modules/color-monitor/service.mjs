@@ -13,10 +13,10 @@ const interval=Number(process.env.PORTUS_COLOR_POLL_SECONDS??15);
 if(!Number.isInteger(interval)||interval<5||interval>300)throw Error("Invalid polling interval");
 const pool=new pg.Pool({connectionString:store,max:2,connectionTimeoutMillis:5000,statement_timeout:20000});
 let stopped=false;process.on("SIGTERM",()=>stopped=true);process.on("SIGINT",()=>stopped=true);
-async function snapshot(profiles) {
+async function snapshot(profiles,profileStates) {
  const dir=await mkdtemp(join(tmpdir(),"portus-color-"));
  try{
-  const file=join(dir,"profiles.json");await writeFile(file,JSON.stringify(profiles),{mode:0o600});
+  const file=join(dir,"profiles.json");await writeFile(file,JSON.stringify({profiles,profileStates}),{mode:0o600});
   return await new Promise((resolve,reject)=>{
    const child=spawn(process.execPath,[fileURLToPath(new URL("./run.mjs",import.meta.url)),file],{stdio:["ignore","pipe","ignore"],env:process.env});
    const chunks=[];let bytes=0;const timer=setTimeout(()=>child.kill(),45000);
@@ -33,10 +33,15 @@ async function tick(){
   const {rows:[lock]}=await db.query("SELECT pg_try_advisory_xact_lock(20261204,179) AS acquired");
   if(!lock.acquired){await db.query("ROLLBACK");return}
   const {rows:versions}=await db.query("SELECT DISTINCT ON(product_id) profile FROM color_monitor.profiles ORDER BY product_id,revision DESC");
-  const profiles=versions.map(x=>x.profile).filter(p=>p.approved===true);
-  profiles.forEach(validateProfile);
+  const profiles=[],profileStates={};
+  for(const {profile} of versions){const id=String(profile?.productId??"");
+   if(profile?.active===false){profileStates[id]="PROFILE_INACTIVE";continue}
+   if(profile?.approved!==true){profileStates[id]="NO_APPROVED_PROFILE";continue}
+   try{validateProfile(profile);profiles.push(profile)}catch{profileStates[id]="INVALID_PROFILE";console.error("Color monitor profile invalid for product",id)}
+  }
 
-  const report=await snapshot(profiles), now=report.generatedAt;
+  const report=await snapshot(profiles,profileStates), now=report.generatedAt;
+  for(const batch of report.batches)console.log(JSON.stringify({event:"color_batch",batchId:batch.batchId,productId:batch.productId,readings:batch.readings?.length??0,rejected:batch.readingIssues?.length??0,rejectionCodes:batch.readingIssues?.map(x=>x.code)??[],lastAbsorbance:batch.readings?.at(-1)?.absorbance??null,profileState:batch.status??"APPROVED",forecastStatus:batch.forecast?.status??null}));
   const {rows:[snap]}=await db.query("INSERT INTO color_monitor.snapshots(observed_at,payload) VALUES($1,$2) RETURNING id",[now,report]);
   for(const batch of report.batches){
    if(!batch.forecast)continue;
