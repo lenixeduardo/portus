@@ -1,9 +1,12 @@
 import { readFile } from "node:fs/promises";
 import pg from "pg";
-import { validateProfile, pairReadings, forecast } from "./engine.mjs";
+import {validateProfile} from "./engine.mjs";
+import {processBatch} from "./process-batch.mjs";
 const configPath=process.argv[2];
 if(!configPath || !process.env.PORTUS_DATABASE_URL) throw Error("Provide profile file and PORTUS_DATABASE_URL");
-const profiles=JSON.parse(await readFile(configPath,"utf8"));
+const config=JSON.parse(await readFile(configPath,"utf8"));
+const profiles=Array.isArray(config)?config:config.profiles;
+const profileStates=Array.isArray(config)?{}:config.profileStates??{};
 if(!Array.isArray(profiles))throw Error("Invalid profiles");
 const byProduct=new Map();
 for(const p of profiles){validateProfile(p);if(byProduct.has(String(p.productId)))throw Error("Multiple active profiles");byProduct.set(String(p.productId),p);}
@@ -19,12 +22,7 @@ try{
  for(const r of rows){if(!grouped.has(r.batchId))grouped.set(r.batchId,[]);grouped.get(r.batchId).push(r);}
  const batches=[];
  for(const items of grouped.values()){
-  const b=items[0],p=byProduct.get(b.productId);
-  if(!p){batches.push({batchId:b.batchId,batchCode:b.batchCode,status:"NO_APPROVED_PROFILE"});continue;}
-  try{
-   const {pairs,issues,releaseReview}=pairReadings(items.filter(r=>r.id!==null),p);
-   batches.push({batchId:b.batchId,batchCode:b.batchCode,productId:b.productId,pairs,issues,forecast:releaseReview?{status:"FINAL_RELEASE_REVIEW",model:"rev03-absorbance",advisoryOnly:true}:forecast(p,pairs,clock.now,b.openedAt)});
-  }catch{batches.push({batchId:b.batchId,batchCode:b.batchCode,status:"DATA_REVIEW_REQUIRED"});}
+  const b=items[0];batches.push(processBatch(items,byProduct.get(b.productId),clock.now,profileStates[b.productId]));
  }
  console.log(JSON.stringify({generatedAt:clock.now,advisoryOnly:true,batches},null,2));
 }catch{console.error("Color monitoring unavailable: check central connection, schema and permissions.");process.exitCode=1;}
