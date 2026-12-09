@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {validateProfile} from "./engine.mjs";
+import {buildAutomaticProfile} from "./automatic-profile.mjs";
 import {attendance,evidenceKey,ms} from "./lifecycle.mjs";
 const store=process.env.PORTUS_DATABASE_URL;
 if(!store)throw Error("PORTUS central database URL required");
@@ -32,10 +33,27 @@ async function tick(){
   await db.query("BEGIN");
   const {rows:[lock]}=await db.query("SELECT pg_try_advisory_xact_lock(20261204,179) AS acquired");
   if(!lock.acquired){await db.query("ROLLBACK");return}
-  const {rows:versions}=await db.query("SELECT DISTINCT ON(product_id) profile FROM color_monitor.profiles ORDER BY product_id,revision DESC");
+  const {rows:versions}=await db.query("SELECT DISTINCT ON(product_id) product_id, revision, profile FROM color_monitor.profiles ORDER BY product_id,revision DESC");
+  const latest=new Map(versions.map(v=>[String(v.product_id),v]));
+  const {rows:historicalRows}=await db.query('SELECT * FROM portus_color.completed_batch_readings ORDER BY "batchId", "capturedAt", id LIMIT 100001');
+  const historical=historicalRows.length>100000?[]:historicalRows;
+  if(historicalRows.length>100000)console.error("Automatic color reference unavailable: historical source exceeds validated processing bound");
+  const eligibleAutomatic=new Set();
+  for(const id of new Set(historical.map(r=>String(r.productId)))) {
+   const previous=latest.get(id);
+   if(previous?.profile?.active===false)continue;
+   const candidate=buildAutomaticProfile(historical,id,Number(previous?.revision??0)+1,new Date().toISOString());
+   if(!candidate)continue;
+   eligibleAutomatic.add(id);
+   if(previous?.profile?.approved===true&&previous.profile.source!=="automatic-closed-lots-v1")continue;
+   if(previous?.profile?.source==="automatic-closed-lots-v1"&&previous.profile.sourceFingerprint===candidate.sourceFingerprint)continue;
+   await db.query("INSERT INTO color_monitor.profiles(product_id,revision,profile,registered_by) VALUES($1,$2,$3,$4)",[id,candidate.revision,candidate,"PORTUS automatic capture"]);
+   latest.set(id,{product_id:id,revision:candidate.revision,profile:candidate});
+  }
   const profiles=[],profileStates={};
-  for(const {profile} of versions){const id=String(profile?.productId??"");
+  for(const {profile} of latest.values()){const id=String(profile?.productId??"");
    if(profile?.active===false){profileStates[id]="PROFILE_INACTIVE";continue}
+   if(profile?.source==="automatic-closed-lots-v1"&&!eligibleAutomatic.has(id)){profileStates[id]="NO_APPROVED_PROFILE";continue}
    if(profile?.approved!==true){profileStates[id]="NO_APPROVED_PROFILE";continue}
    try{validateProfile(profile);profiles.push(profile)}catch{profileStates[id]="INVALID_PROFILE";console.error("Color monitor profile invalid for product",id)}
   }
