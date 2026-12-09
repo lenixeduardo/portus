@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import type {ColorMonitorStatus} from "../../shared/color-monitor-ipc";
 const fmt=(v?:string|null)=>v?new Date(v).toLocaleString("pt-BR"):"—";
-const stateLabel=(status?:string)=>({NO_APPROVED_PROFILE:"Perfil preditivo não aprovado",PROFILE_INACTIVE:"Perfil preditivo desativado",INVALID_PROFILE:"Parâmetros preditivos inválidos",DATA_REVIEW_REQUIRED:"Dados para revisão",FINAL_RELEASE_REVIEW:"Liberação final para revisão",AWAITING_FIRST_ANALYSIS:"Aguardando primeira análise",COLLECTING_INITIAL_SAMPLES:"Coletando medições iniciais",MONITORING:"Em monitoramento",ALARM_DUE:"Análise pendente",REVIEW_REQUIRED:"Revisão necessária",LIMIT_REACHED:"Limite atingido",FINAL_RANGE_REVIEW:"Faixa final para revisão"} as Record<string,string>)[status??""]??(status?"Estado indisponível":"—");
+const stateLabel=(status?:string)=>({NO_APPROVED_PROFILE:"Aguardando capturas válidas de lotes concluídos",PROFILE_INACTIVE:"Perfil preditivo desativado",INVALID_PROFILE:"Parâmetros preditivos inválidos",DATA_REVIEW_REQUIRED:"Dados para revisão",FINAL_RELEASE_REVIEW:"Liberação final para revisão",AWAITING_FIRST_ANALYSIS:"Aguardando primeira análise",COLLECTING_INITIAL_SAMPLES:"Coletando medições iniciais",MONITORING:"Em monitoramento",ALARM_DUE:"Análise pendente",REVIEW_REQUIRED:"Revisão necessária",LIMIT_REACHED:"Limite atingido",FINAL_RANGE_REVIEW:"Faixa final para revisão"} as Record<string,string>)[status??""]??(status?"Estado indisponível":"—");
 export function ColorMonitor(){
  const [data,setData]=useState<ColorMonitorStatus|null>(null),[error,setError]=useState("");
  useEffect(()=>{let active=true,busy=false;async function refresh(){if(busy)return;busy=true;try{

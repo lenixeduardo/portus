@@ -1,4 +1,5 @@
 # Revisão funcional — curva de absorbância (06/12/2026)
+Atualização: a referência automática para lotes fechados elegíveis está descrita em `docs/color-monitor-automatic-reference.md`; o gerador offline abaixo permanece apenas para ensaios e análises. A operação não depende de aprovação manual por script.
 Base: retorno técnico EPA, documento Leitura da absorbância e curva de tendência, páginas 1–2.
 - Captura válida = pesagem de preparação + leitura espectral, rastreabilidade individual sem exigir mesmo operador. Peso não é variável de crescimento.
 - Numerar por lote/produto e ordem cronológica; primeira leitura válida é tempo zero; intervalo real entre leituras; velocidade = diferença de absorbância / horas. Não inventar amostras.
