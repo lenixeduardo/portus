@@ -133,8 +133,8 @@ test("Controle do caramelo no renderer real", async () => {
   const batch = { ...fixtures[0], code: "000123", productName: "Caramelo", operatorName: "Ana Souza", readingsCount: 6 };
   const { page, errors } = await openDashboard(1672, 940, "supervisor", "PRODUCTION", [batch]);
   try {
-    await page.locator(".caramelo-stages__toggle").click();
     await page.locator(".caramelo-stages__step").first().waitFor();
+    assert.equal(await page.locator(".caramelo-stages__toggle").getAttribute("aria-expanded"), "true");
     assert.equal(await page.locator(".caramelo-stages__panel").count(), 3);
     assert.match(await page.locator(".caramelo-stages__header").textContent(), /#000123 · Caramelo.*Operador: Ana Souza.*ABERTO/s);
     assert.equal(await page.locator(".caramelo-stages__barcode svg").count(), 1);

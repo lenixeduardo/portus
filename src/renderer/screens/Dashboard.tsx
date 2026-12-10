@@ -776,7 +776,7 @@ function BatchRow({
         canAdvance={canCapture && !isLaboratoryStageView}
         onCapture={onCapture}
         onAdvanced={onStageAdvanced}
-        expandInitially={expandStages}
+        expandInitially
         onPrint={onPrint}
         onClose={onClose}
         canFinalize={canFinalize}
