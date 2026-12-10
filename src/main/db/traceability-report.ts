@@ -178,14 +178,38 @@ export function buildBatchPrintHtml(history: BatchHistory): string {
     : rows.length >= 22 ? "report--compact" : "report--regular";
   const startedBy = actorFor(history, ["BATCH_OPENED"]);
   const closedBy = actorFor(history, ["BATCH_FINALIZED", "BATCH_CLOSED", "MASTER_BATCH_CLOSED"]);
-  const body = rows.map((row) => `
+  const renderRow = (row: TraceRow) => `
     <tr>
       <td>${esc(row.sector)}</td>
       <td class="mono">${esc(row.login)}</td>
       <td class="equipment-name"><span>${esc(row.event)}</span></td>
       <td class="mono">${esc(row.result).replace(/\r?\n/g, "<br>")}</td>
       <td>${esc(formatDate(row.at))}</td>
-    </tr>`).join("");
+    </tr>`;
+  const stages = history.carameloStages;
+  const stageNames = ["INVERSÃO", "CARAMELIZAÇÃO", "EVAPORAÇÃO", "AJUSTE FINAL"];
+  const body = stages ? stageNames.map((name, index) => {
+    const records = history.sessions.flatMap(session => session.readings
+      .filter(reading => reading.carameloStageNumber === index + 1)
+      .map(reading => ({ session, reading })))
+      .sort((a, b) => a.reading.capturedAt.localeCompare(b.reading.capturedAt) || a.reading.id - b.reading.id);
+    const completion = stages.completions.find(item => item.stage === index + 1);
+    return `<tr class="stage-heading"><th colspan="5">${String(index + 1).padStart(2, "0")} · ${name}</th></tr>`
+      + records.map(({ session, reading }) => renderRow({
+        at: reading.capturedAt, sector: sectorLabel(session.sectorCode),
+        login: session.operatorLogin ?? "—", event: reportEquipmentName(reading.equipmentName),
+        result: withWavelength(reading.valueParsed ?? reading.valueRaw, reading.wavelengthNm),
+        responsible: session.operatorName ?? "—", station: session.stationCode ?? "—"
+      })).join("")
+      + (completion ? `<tr><td colspan="5">Conclusão: ${esc(completion.operator)} · ${esc(formatDate(completion.at))}</td></tr>` : "");
+  }).join("") + (history.sessions.some(session => session.readings.some(reading => !reading.carameloStageNumber))
+    ? `<tr class="stage-heading"><th colspan="5">LEITURAS ANTERIORES SEM ETAPA ATRIBUÍDA</th></tr>`
+      + history.sessions.flatMap(session => session.readings.filter(reading => !reading.carameloStageNumber)
+        .map(reading => renderRow({ at: reading.capturedAt, sector: sectorLabel(session.sectorCode),
+          login: session.operatorLogin ?? "—", event: reportEquipmentName(reading.equipmentName),
+          result: withWavelength(reading.valueParsed ?? reading.valueRaw, reading.wavelengthNm),
+          responsible: session.operatorName ?? "—", station: session.stationCode ?? "—" }))).join("") : "")
+    : rows.map(renderRow).join("");
 
   return `<!doctype html>
 <html lang="pt-BR">
@@ -240,6 +264,7 @@ th, td {
   vertical-align: middle; overflow-wrap: anywhere; line-height: 1.16;
 }
 th { background: #eee; font-size: 8pt; font-weight: 700; }
+.stage-heading th { background: #dcefe9; padding: 7px 5px; }
 td { font-size: 8pt; }
 .equipment-name { white-space: nowrap; overflow: hidden; }
 .equipment-name span { display: inline-block; white-space: nowrap; transform-origin: left center; }

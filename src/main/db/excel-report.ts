@@ -197,7 +197,38 @@ function epaRow(number: number, values: string[], styles: number[], height = 24)
 }
 function epaSheet(history: BatchHistory): string {
   const data = excelReportRows(history);
-  const footer = Math.max(27, data.length + 15);
+  const namedStages = ["INVERSÃO", "CARAMELIZAÇÃO", "EVAPORAÇÃO", "AJUSTE FINAL"];
+  const stageData = history.carameloStages ? namedStages.flatMap((name, index) => {
+    const readings = history.sessions.flatMap(session => session.readings
+      .filter(reading => reading.carameloStageNumber === index + 1)
+      .map(reading => ({ session, reading })))
+      .sort((a, b) => a.reading.capturedAt.localeCompare(b.reading.capturedAt) || a.reading.id - b.reading.id);
+    const completion = history.carameloStages?.completions.find(item => item.stage === index + 1);
+    return [
+      [`${String(index + 1).padStart(2, "0")} · ${name}`, "", "", "", "", "", "", ""],
+      ...readings.map(({ session, reading }) => [
+        session.stationCode || session.stationName || "", session.operatorLogin || "",
+        reportEquipmentName(reading.equipmentName),
+        withWavelength(reading.valueRaw || reading.valueParsed || "", reading.wavelengthNm),
+        "", "", excelDate(reading.capturedAt), ""
+      ]),
+      ...(completion ? [[`Concluída por ${completion.operator}`, "", "", "", "", "", excelDate(completion.at), ""]] : [])
+    ];
+  }) : data;
+  if (history.carameloStages) {
+    const legacy = history.sessions.flatMap(session => session.readings
+      .filter(reading => !reading.carameloStageNumber)
+      .map(reading => ({ session, reading })));
+    if (legacy.length) stageData.push(
+      ["LEITURAS ANTERIORES SEM ETAPA", "", "", "", "", "", "", ""],
+      ...legacy.map(({ session, reading }) => [
+        session.stationCode || session.stationName || "", session.operatorLogin || "",
+        reportEquipmentName(reading.equipmentName), reading.valueRaw, "", "",
+        excelDate(reading.capturedAt), ""
+      ])
+    );
+  }
+  const footer = Math.max(27, stageData.length + 15);
   const openedBy = excelActor(history, ["BATCH_OPENED"]) || history.batch.operatorName || "";
   const closed = history.batch.status === "closed";
   const closedBy = closed
@@ -214,8 +245,8 @@ function epaSheet(history: BatchHistory): string {
     ], [4,4,4,5,4,4,4,4], 39),
     epaRow(12, EPA_COLUMNS, Array(8).fill(6), 31)
   ];
-  for (let i=0;i<Math.max(12,data.length);i++) {
-    const values = data[i] ?? Array(8).fill("");
+  for (let i=0;i<Math.max(12,stageData.length);i++) {
+    const values = stageData[i] ?? Array(8).fill("");
     const valueLines = values[3].split("\n").length;
     const height = valueLines > 1 ? Math.min(409, valueLines * 20) : 24;
     rows.push(epaRow(i+13, values, Array(8).fill(i%2 ? 8 : 7), height));

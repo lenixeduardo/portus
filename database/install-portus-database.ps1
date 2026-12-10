@@ -202,6 +202,8 @@ GRANT INSERT ON color_monitor.profiles TO :"app_user";
 GRANT INSERT ON color_monitor.snapshots, color_monitor.predictions, color_monitor.alarms, color_monitor.attendance TO :"app_user";
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA color_monitor TO :"app_user";
 GRANT INSERT, DELETE ON color_monitor.simulation_runs TO :"app_user";
+GRANT SELECT ON caramelo_batch_stages, caramelo_stage_completions TO :"app_user";
+GRANT EXECUTE ON FUNCTION portus_advance_caramelo_stage(BIGINT, BIGINT) TO :"app_user";
 '@
   $colorGrantFile = Join-Path ([IO.Path]::GetTempPath()) ("portus-color-grants-" + [guid]::NewGuid() + ".sql")
   Write-Utf8NoBom $colorGrantFile $colorGrantSql

@@ -85,6 +85,8 @@ export const IPC = {
   centralBatchesFinalize: "central:batches:finalize",
   centralBatchesForceClose: "central:batches:force-close",
   centralBatchesReopen: "central:batches:reopen",
+  centralCarameloStagesGet: "central:caramelo-stages:get",
+  centralCarameloStagesAdvance: "central:caramelo-stages:advance",
   centralHistoryGetBatch: "central:history:get-batch"
 } as const;
 
@@ -175,6 +177,7 @@ export interface CaptureStateSnapshot {
 export type Unsubscribe = () => void;
 
 export interface ReadingRecord {
+  carameloStageNumber?: number;
   wavelengthNm?: number;
   id: number;
   equipmentId: number;
@@ -217,9 +220,16 @@ export interface BatchReadingPreview {
 }
 
 export interface BatchHistory {
+  carameloStages?: CarameloStageState;
   batch: BatchWithProduct;
   sessions: CaptureSessionRecord[];
   auditEvents?: BatchAuditEvent[];
+}
+
+export interface CarameloStageState {
+  current: number;
+  finishedAt?: string;
+  completions: { stage: number; operator: string; at: string }[];
 }
 
 export interface LoginRequest {
@@ -436,6 +446,8 @@ export interface SerialReaderApi {
       finalize(id: number, justification: string): Promise<ServiceResult<BatchWithProduct>>;
       forceClose(id: number, justification: string): Promise<ServiceResult<BatchWithProduct>>;
       reopen(id: number, justification: string): Promise<ServiceResult<BatchWithProduct>>;
+      getCarameloStages(id: number): Promise<ServiceResult<CarameloStageState | null>>;
+      advanceCarameloStage(id: number): Promise<ServiceResult<CarameloStageState>>;
     };
     history: {
       getBatch(id: number): Promise<ServiceResult<BatchHistory>>;
