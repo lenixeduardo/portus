@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 import {validateProfile} from "./engine.mjs";
+import {stageForecasts} from "./stage-reference.mjs";
 import {processBatch} from "./process-batch.mjs";
 const configPath=process.argv[2];
 if(!configPath || !process.env.PORTUS_DATABASE_URL) throw Error("Provide profile file and PORTUS_DATABASE_URL");
@@ -22,7 +23,9 @@ try{
  for(const r of rows){if(!grouped.has(r.batchId))grouped.set(r.batchId,[]);grouped.get(r.batchId).push(r);}
  const batches=[];
  for(const items of grouped.values()){
-  const b=items[0];batches.push(processBatch(items,byProduct.get(b.productId),clock.now,profileStates[b.productId]));
+  const b=items[0];const batch=processBatch(items,byProduct.get(b.productId),clock.now,profileStates[b.productId]);
+  if(b.currentStage!=null){batch.stageForecasts=stageForecasts(items,config.stageReferences??[],clock.now);if(batch.stageForecasts.length)batch.status="STAGE_REFERENCE_AVAILABLE";}
+  batches.push(batch);
  }
  console.log(JSON.stringify({generatedAt:clock.now,advisoryOnly:true,batches},null,2));
 }catch{console.error("Color monitoring unavailable: check central connection, schema and permissions.");process.exitCode=1;}

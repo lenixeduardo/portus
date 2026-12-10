@@ -198,7 +198,7 @@ GRANT USAGE ON SCHEMA portus_color, color_monitor TO :"app_user";
 GRANT SELECT ON portus_color.open_batch_readings TO :"app_user";
 GRANT SELECT ON portus_color.completed_batch_readings TO :"app_user";
 GRANT SELECT ON ALL TABLES IN SCHEMA color_monitor TO :"app_user";
-GRANT INSERT ON color_monitor.profiles TO :"app_user";
+GRANT INSERT ON color_monitor.profiles, color_monitor.stage_profiles, color_monitor.stage_predictions, color_monitor.stage_alarms, color_monitor.stage_attendance TO :"app_user";
 GRANT INSERT ON color_monitor.snapshots, color_monitor.predictions, color_monitor.alarms, color_monitor.attendance TO :"app_user";
 -- pg_dump reads sequence values; USAGE alone does not authorize SELECT.
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA color_monitor TO :"app_user";
