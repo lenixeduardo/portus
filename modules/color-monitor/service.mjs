@@ -38,7 +38,7 @@ async function tick(){
   const {rows:versions}=await db.query("SELECT DISTINCT ON(product_id) product_id, revision, profile FROM color_monitor.profiles ORDER BY product_id,revision DESC");
   const latest=new Map(versions.map(v=>[String(v.product_id),v]));
   const {rows:historicalRows}=await db.query('SELECT * FROM portus_color.completed_batch_readings ORDER BY "batchId", "capturedAt", id LIMIT 100001');
-  const historical=historicalRows.length>100000?[]:historicalRows;
+  const historical=historicalRows.length>100000?[]:historicalRows.filter(r=>r.currentStage==null);
   if(historicalRows.length>100000)console.error("Automatic color reference unavailable: historical source exceeds validated processing bound");
   const eligibleAutomatic=new Set(), referenceDiagnostics={};
   for(const id of new Set(historical.map(r=>String(r.productId)))) {
@@ -64,7 +64,7 @@ async function tick(){
 
   const report=await snapshot(profiles,profileStates), now=report.generatedAt;
   for(const batch of report.batches){batch.referenceDiagnostic=referenceDiagnostics[String(batch.productId)]??{sourceLimitExceeded:historicalRows.length>100000};}
-  for(const batch of report.batches)console.log(JSON.stringify({event:"color_batch",batchId:batch.batchId,batchCode:batch.batchCode,referenceDiagnostic:batch.referenceDiagnostic,pairs:batch.pairs?.length??0,productId:batch.productId,readings:batch.readings?.length??0,rejected:batch.readingIssues?.length??0,rejectionCodes:batch.readingIssues?.map(x=>x.code)??[],lastAbsorbance:batch.readings?.at(-1)?.absorbance??null,profileState:batch.status??"APPROVED",forecastStatus:batch.forecast?.status??null}));
+  for(const batch of report.batches)console.log(JSON.stringify({event:"color_batch",batchId:batch.batchId,batchCode:batch.batchCode,currentStage:batch.currentStage,observationCurves:batch.observationCurves?.map(c=>({stage:c.stage,wavelengthNm:c.wavelengthNm,status:c.status,points:c.points.length})),referenceDiagnostic:batch.referenceDiagnostic,pairs:batch.pairs?.length??0,productId:batch.productId,readings:batch.readings?.length??0,rejected:batch.readingIssues?.length??0,rejectionCodes:batch.readingIssues?.map(x=>x.code)??[],lastAbsorbance:batch.readings?.at(-1)?.absorbance??null,profileState:batch.status??"APPROVED",forecastStatus:batch.forecast?.status??null}));
   const {rows:[snap]}=await db.query("INSERT INTO color_monitor.snapshots(observed_at,payload) VALUES($1,$2) RETURNING id",[now,report]);
   for(const batch of report.batches){
    if(!batch.forecast)continue;
