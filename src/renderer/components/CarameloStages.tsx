@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import type { BatchHistory, BatchWithProduct, CarameloStageState } from "../../shared/ipc";
+import { BarcodeDisplay } from "./BarcodeDisplay";
 
 const NAMES = ["Inversão", "Caramelização", "Evaporação", "Ajuste final"];
 const time = (value: string) => new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit"
 }).format(new Date(value));
 
-export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expandInitially }: {
+export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expandInitially,
+  onPrint, onClose, canFinalize, canMarkCompleted, onCompletedChange }: {
   batch: BatchWithProduct;
   canAdvance: boolean;
   onCapture: () => void;
   onAdvanced: () => void;
   expandInitially: boolean;
+  onPrint: () => void;
+  onClose: () => void;
+  canFinalize: boolean;
+  canMarkCompleted: boolean;
+  onCompletedChange: (completed: boolean) => void;
 }) {
   const [open, setOpen] = useState(expandInitially);
   const detailsRef = useRef<HTMLDivElement>(null);
@@ -61,12 +68,22 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
   }
 
   return <section className="caramelo-stages" aria-label="Etapas de produção do caramelo">
-    <button type="button" className="secondary caramelo-stages__toggle" aria-expanded={open}
-      onClick={() => setOpen(value => !value)}>
-      {open ? "▾" : "▸"} Etapas de produção{state ? ` · ${state.finishedAt ? "Processo concluído" : NAMES[state.current - 1]}` : open ? " · Carregando" : ""}
-    </button>
+    <header className="caramelo-stages__header">
+      <button type="button" className="secondary caramelo-stages__toggle" aria-expanded={open}
+        onClick={() => setOpen(value => !value)}>
+        <span aria-hidden="true">{open ? "⌄" : "›"}</span> #{batch.code} · {batch.productName}
+      </button>
+      <span className="caramelo-stages__operator">Operador: {batch.operatorName}</span>
+      <span className="caramelo-stages__status">{batch.completed ? "CONCLUÍDO" : "ABERTO"}</span>
+    </header>
     {open && <div ref={detailsRef} className="caramelo-stages__grid">
       <div className="caramelo-stages__panel">
+        <div className="caramelo-stages__barcode"><BarcodeDisplay value={batch.code} height={54} displayValue /></div>
+        <div className="caramelo-stages__meta">
+          <span>ABERTO EM<strong>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(batch.openedAt))}</strong></span>
+          <span>LEITURAS<strong>{batch.readingsCount}</strong></span>
+          <span>PRODUTO<strong>{batch.productName}</strong></span>
+        </div>
         <h3>Etapas do lote</h3>
         {NAMES.map((name, index) => {
           const completion = state?.completions.find(item => item.stage === index + 1);
@@ -78,7 +95,10 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
       </div>
       <div className="caramelo-stages__panel">
         <h3>Análises · {NAMES[(state?.current ?? 1) - 1]}</h3>
-        <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || !!state?.finishedAt}>Iniciar leitura</button>
+        <div className="caramelo-stages__analysis-actions">
+          <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || !!state?.finishedAt}>Selecionar análise ⌄</button>
+          <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || !!state?.finishedAt}>+ Registrar resultado</button>
+        </div>
         <div className="caramelo-stages__reading-heading" aria-hidden="true"><span>Análise</span><span>Hora</span><span>Resultado</span></div>
         <div className="caramelo-stages__readings">
           {history?.sessions.flatMap(session => session.readings
@@ -101,7 +121,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
         {error && <p role="alert" className="error">{error}</p>}
       </div>
       <div className="caramelo-stages__panel">
-        <h3>Relatório do lote · prévia</h3>
+        <h3>Relatório do lote</h3>
         {NAMES.map((name, index) => {
           const readings = history?.sessions.flatMap(session => session.readings
             .filter(reading => reading.carameloStageNumber === index + 1)
@@ -122,5 +142,14 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
           <small>Leituras anteriores à implantação permanecem no histórico, sem etapa atribuída.</small>}
       </div>
     </div>}
+    {open && <details className="caramelo-stages__operations">
+      <summary>Operações adicionais do lote</summary>
+      <button type="button" className="secondary" onClick={onPrint}>Imprimir código de barras</button>
+      {state?.finishedAt && <label className="checkbox">
+        <input type="checkbox" checked={Boolean(batch.completed)} disabled={!canMarkCompleted}
+          onChange={event => onCompletedChange(event.target.checked)} /> Lote concluído
+      </label>}
+      {canFinalize && <button type="button" className="secondary" onClick={onClose}>Finalizar lote</button>}
+    </details>}
   </section>;
 }

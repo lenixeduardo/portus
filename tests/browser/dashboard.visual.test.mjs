@@ -125,7 +125,7 @@ async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN"
     };
   }, { appVersion: version, batches: shownBatches, role, sectorCode });
   await page.goto(baseURL, { waitUntil: "networkidle" });
-  await page.locator(".batch-row").first().waitFor({ timeout: 15000 });
+  await page.locator(".batch-row, .batch-row--caramelo").first().waitFor({ timeout: 15000 });
   return { page, errors };
 }
 
@@ -135,6 +135,9 @@ test("Controle do caramelo no renderer real", async () => {
   try {
     await page.locator(".caramelo-stages__toggle").click();
     await page.locator(".caramelo-stages__step").first().waitFor();
+    assert.equal(await page.locator(".caramelo-stages__panel").count(), 3);
+    assert.match(await page.locator(".caramelo-stages__header").textContent(), /#000123 · Caramelo.*Operador: Ana Souza.*ABERTO/s);
+    assert.equal(await page.locator(".caramelo-stages__barcode svg").count(), 1);
     assert.equal(await page.locator(".caramelo-stages__step").count(), 4);
     assert.match(await page.locator(".caramelo-stages__panel").nth(1).textContent(), /0,210.*0,320.*0,440/s);
     const advance = page.getByRole("button", { name: "Concluir etapa e avançar" });
@@ -143,6 +146,8 @@ test("Controle do caramelo no renderer real", async () => {
     const bounds = await advance.boundingBox();
     assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 940,
       "Ação principal precisa ficar visível ao expandir as etapas");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      "Painéis não podem gerar rolagem horizontal");
     await page.screenshot({ path: join(screenshotDir, "caramelo-actual.png"), fullPage: true, animations: "disabled" });
     assert.deepEqual(errors, []);
   } finally {
