@@ -21,37 +21,10 @@ function permit(before, after) {
   }
   expected = expected.replace(before, after);
 }
-permit(
-  'import { CaptureModal } from "../components/CaptureModal";\n',
-  'import { CaptureModal } from "../components/CaptureModal";\n' +
-  'import { CarameloStages } from "../components/CarameloStages";\n'
-);
-permit(
-  '        onPrint={() => handlePrintBarcode(b)}\n',
-  '        onPrint={() => handlePrintBarcode(b)}\n' +
-  '        onStageAdvanced={() => void reload()}\n' +
-  '        expandStages={isOperational && scannedBatchId === b.id}\n' +
-  '        isLaboratoryStageView={isLaboratory}\n'
-);
-permit(
-  '  onCapture,\n  onPrint\n}: {',
-  '  onCapture,\n  onPrint,\n  onStageAdvanced,\n  expandStages,\n  isLaboratoryStageView\n}: {'
-);
-permit(
-  '  onPrint: () => void;\n}) {',
-  '  onPrint: () => void;\n' +
-  '  onStageAdvanced: () => void;\n' +
-  '  expandStages: boolean;\n' +
-  '  isLaboratoryStageView: boolean;\n}) {'
-);
-permit(
-  '      </div>\n    </article>\n  );\n}\n\nfunction MetaItem',
-  '      </div>\n' +
-  '      {centralMode && batch.productName.trim().toLocaleLowerCase("pt-BR") === "caramelo" && (\n' +
-  '        <CarameloStages batch={batch} canAdvance={canCapture && !isLaboratoryStageView} onCapture={onCapture} onAdvanced={onStageAdvanced} expandInitially={expandStages} />\n' +
-  '      )}\n' +
-  '    </article>\n  );\n}\n\nfunction MetaItem'
-);
+// Permit only the approved family expansion against the current operational baseline.
+permit('visibleBatches[0].productName.trim().toLocaleLowerCase("pt-BR") === "caramelo"', 'isCarameloFamily(visibleBatches[0].productName)');
+permit('batch.productName.trim().toLocaleLowerCase("pt-BR") === "caramelo"', 'isCarameloFamily(batch.productName)');
+expected += '\nfunction isCarameloFamily(name:string):boolean { return /^(caramelo$|corpal(?:\\s|$)|naturcor(?:\\s|$))/i.test(name.trim()); }\n';
 
 if (actual !== expected) {
   console.error("Guard operacional: alteração fora da integração autorizada das etapas do caramelo em Dashboard.tsx.");
