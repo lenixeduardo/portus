@@ -7,6 +7,7 @@ export function evidenceKey(batch) {
 }
 export function attendance(alarm,pairs,now) {
  const candidates=pairs.filter(p=>String(p.batchId)===String(alarm.batch_id)&&String(p.productId)===String(alarm.product_id)
+ &&(alarm.stage_number==null||Number(p.stageNumber)===Number(alarm.stage_number))&&(alarm.wavelength_nm==null||Number(p.wavelengthNm)===Number(alarm.wavelength_nm))
  &&String(p.colorReadingId)!==String(alarm.baseline_reading_id)&&ms(p.colorAt)>ms(alarm.issued_at)
  &&(!alarm.baseline_at||ms(p.colorAt)>ms(alarm.baseline_at))&&ms(p.colorAt)<=ms(now))
  .sort((a,b)=>ms(a.colorAt)-ms(b.colorAt));

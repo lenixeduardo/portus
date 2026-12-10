@@ -76,6 +76,24 @@ async function tick(){
   for(const batch of report.batches)console.log(JSON.stringify({event:"color_batch",batchId:batch.batchId,batchCode:batch.batchCode,currentStage:batch.currentStage,observationCurves:batch.observationCurves?.map(c=>({stage:c.stage,wavelengthNm:c.wavelengthNm,status:c.status,points:c.points.length})),referenceDiagnostic:batch.referenceDiagnostic,pairs:batch.pairs?.length??0,productId:batch.productId,readings:batch.readings?.length??0,rejected:batch.readingIssues?.length??0,rejectionCodes:batch.readingIssues?.map(x=>x.code)??[],lastAbsorbance:batch.readings?.at(-1)?.absorbance??null,profileState:batch.status??"APPROVED",forecastStatus:batch.forecast?.status??null}));
   const {rows:[snap]}=await db.query("INSERT INTO color_monitor.snapshots(observed_at,payload) VALUES($1,$2) RETURNING id",[now,report]);
   for(const batch of report.batches){
+   for(const scoped of batch.stageForecasts??[]){
+    const profile=stageReferences.find(p=>String(p.productId)===String(batch.productId)&&p.stageNumber===scoped.stageNumber&&p.wavelengthNm===scoped.wavelengthNm);
+    if(!profile)continue;
+    const f=scoped.forecast,last=scoped.pairs.at(-1),args=[batch.batchId,batch.productId,scoped.stageNumber,scoped.wavelengthNm];
+    const {rows:open}=await db.query("SELECT a.* FROM color_monitor.stage_alarms a LEFT JOIN color_monitor.stage_attendance t ON t.alarm_id=a.id WHERE a.batch_id=$1 AND a.product_id=$2 AND a.stage_number=$3 AND a.wavelength_nm=$4 AND t.alarm_id IS NULL",args);
+    let pending=false;
+    for(const a of open){
+     const result=attendance(a,scoped.pairs,now);
+     if(!result){pending=true;continue}
+     const inserted=await db.query("INSERT INTO color_monitor.stage_attendance(alarm_id,reading_id,captured_at,detected_at,delay_seconds,late,evidence) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",[a.id,result.readingId,result.capturedAt,now,result.delaySeconds,result.late,result.evidence]);
+     if(!inserted.rowCount)pending=true;
+    }
+    if(!f.alarmAt||f.status==="FINAL_RELEASE_REVIEW")continue;
+    const key=evidenceKey({...batch,pairs:scoped.pairs,forecast:f});
+    await db.query("INSERT INTO color_monitor.stage_predictions(snapshot_id,batch_id,product_id,stage_number,wavelength_nm,revision,evidence_key,payload) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",[snap.id,...args,profile.revision,key,f]);
+    if(pending||ms(f.alarmAt)>ms(now))continue;
+    await db.query("INSERT INTO color_monitor.stage_alarms(prediction_id,batch_id,product_id,stage_number,wavelength_nm,scheduled_at,issued_at,tolerance_minutes,baseline_reading_id,baseline_at) SELECT id,batch_id,product_id,stage_number,wavelength_nm,$1,$2,$3,$4,$5 FROM color_monitor.stage_predictions WHERE batch_id=$6 AND product_id=$7 AND stage_number=$8 AND wavelength_nm=$9 AND revision=$10 AND evidence_key=$11 ON CONFLICT DO NOTHING",[f.alarmAt,now,profile.lateToleranceMin,last?.colorReadingId??null,last?.colorAt??null,...args,profile.revision,key]);
+   }
    if(!batch.forecast)continue;
    const profile=profiles.find(p=>String(p.productId)===String(batch.productId));
    if(!profile)continue;
