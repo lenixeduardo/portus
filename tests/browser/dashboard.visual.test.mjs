@@ -162,9 +162,11 @@ for (const [label, width, height] of [
   test(`Dashboard real no Chromium — ${label}`, async () => {
     const { page, errors } = await openDashboard(width, height);
     try {
-      assert.equal(await page.locator(".batch-row").count(), fixtures.length);
+      assert.equal(await page.locator(".batch-row").count(), 1);
+      assert.equal(await page.locator(".batch-row--caramelo").count(), 1);
+      assert.match(await page.locator(".caramelo-stages__header").textContent(), /CORPAL DPC PR. ATIVO/);
       assert.equal(await page.getByText("Kairos Connect").count(), 0);
-      for (const [index, fixture] of fixtures.entries()) {
+      for (const [index, fixture] of fixtures.slice(1).entries()) {
         const card = page.locator(".batch-row").nth(index);
         const metrics = await card.evaluate(element => {
           const badge = element.querySelector(".chip");
@@ -251,3 +253,10 @@ test("Master abre DB Utility a partir de Configurações sem executar migrations
     await page.close();
   }
 });
+
+for (const productName of ["CORPAL DPC PR. ATIVO", "NATURCOR TESTE"]) {
+ test(`Quatro etapas para ${productName}`, async () => {
+  const {page,errors}=await openDashboard(1600,900,"supervisor","PRODUCTION",[{...fixtures[0],productName}]);
+  try { await page.locator(".caramelo-stages__step").first().waitFor(); assert.equal(await page.locator(".caramelo-stages__step").count(),4); assert.equal(await page.locator(".batch-row").count(),0); assert.deepEqual(errors,[]); } finally { await page.close(); }
+ });
+}

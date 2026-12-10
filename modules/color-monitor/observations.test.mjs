@@ -35,3 +35,13 @@ test("explicit A value takes precedence over an unrelated parsed number",()=>{
  const {readings}=observations([row(1,"09:13:04","610","11",{valueRaw:"A= 0.397\n610 nm"})]);
  assert.equal(readings[0].absorbance,.397);
 });
+
+test("stage curves isolate historical readings and wavelength without a predictive profile",()=>{
+ const rows=[row(1,"09:13:04","0.397","11",{currentStage:2,stageNumber:1}),row(2,"10:39:12","0.461","12",{currentStage:2,stageNumber:2}),row(3,"11:22:53","0.510","13",{currentStage:2,stageNumber:2}),row(4,"08:00:00","0.300","11",{currentStage:2,stageNumber:null}),row(5,"11:30:00","0.600","13",{currentStage:2,stageNumber:2,wavelengthNm:620})];
+ const batch=processBatch(rows,null,"2026-12-07T15:00:00Z");
+ assert.equal(batch.status,"STAGE_REFERENCE_REQUIRED");assert.equal(batch.forecast,undefined);
+ assert.equal(batch.observationCurves.length,4);
+ assert.deepEqual(batch.observationCurves.find(c=>c.stage===2&&c.wavelengthNm===610).points.map(p=>p.absorbance),[.461,.510]);
+ assert.equal(batch.observationCurves.find(c=>c.stage===2&&c.wavelengthNm===610).status,"READY");
+ assert.equal(batch.observationCurves.find(c=>c.stage===null).status,"INSUFFICIENT_POINTS");
+});
