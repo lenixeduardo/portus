@@ -25,9 +25,12 @@ test("completed production captures derive a usable reference and forecast witho
  assert.ok(b.forecast.nextAnalysisAt);
  assert.equal(b.forecast.model,"rev03-absorbance");
 });
-test("insufficient or unconfirmed history does not become a reference",()=>{
+test("insufficient history does not become a reference, but open lots with valid captures do",()=>{
  assert.equal(buildAutomaticProfile([...lot(1),...lot(2)],"7",1,capturedAt(35)),null);
- assert.equal(buildAutomaticProfile([...lot(1),...lot(2),...lot(3,0,{laboratoryClosed:false})],"7",1,capturedAt(35)),null);
+ const open=lot(3,0,{batchStatus:"open",completed:false,productionClosed:false,laboratoryClosed:false});
+ assert.deepEqual(buildAutomaticProfile([...lot(1),...lot(2),...open],"7",1,capturedAt(35)).sourceBatchIds,["1","2","3"]);
+ const allOpen=[...lot(1),...lot(2),...lot(3)].map(row=>({...row,batchStatus:"open",completed:false,productionClosed:false,laboratoryClosed:false}));
+ assert.equal(buildAutomaticProfile(allOpen,"7",1,capturedAt(35)).source,"automatic-captures-v2");
 });
 test("ambiguous equipment or inconsistent wavelength prevents automatic reference",()=>{
  const changed=lot(3).map((r,i)=>i===0?{...r,equipmentId:"9"}:r);

@@ -8,6 +8,7 @@ import {fileURLToPath} from "node:url";
 import {validateProfile} from "./engine.mjs";
 import {buildAutomaticProfile} from "./automatic-profile.mjs";
 import {attendance,evidenceKey,ms} from "./lifecycle.mjs";
+const automaticSources=new Set(["automatic-closed-lots-v1","automatic-captures-v2"]);
 const store=process.env.PORTUS_DATABASE_URL;
 if(!store)throw Error("PORTUS central database URL required");
 const interval=Number(process.env.PORTUS_COLOR_POLL_SECONDS??15);
@@ -45,15 +46,15 @@ async function tick(){
    const candidate=buildAutomaticProfile(historical,id,Number(previous?.revision??0)+1,new Date().toISOString());
    if(!candidate)continue;
    eligibleAutomatic.add(id);
-   if(previous?.profile?.approved===true&&previous.profile.source!=="automatic-closed-lots-v1")continue;
-   if(previous?.profile?.source==="automatic-closed-lots-v1"&&previous.profile.sourceFingerprint===candidate.sourceFingerprint)continue;
+   if(previous?.profile?.approved===true&&!automaticSources.has(previous.profile.source))continue;
+   if(previous?.profile?.source===candidate.source&&previous.profile.sourceFingerprint===candidate.sourceFingerprint)continue;
    await db.query("INSERT INTO color_monitor.profiles(product_id,revision,profile,registered_by) VALUES($1,$2,$3,$4)",[id,candidate.revision,candidate,"PORTUS automatic capture"]);
    latest.set(id,{product_id:id,revision:candidate.revision,profile:candidate});
   }
   const profiles=[],profileStates={};
   for(const {profile} of latest.values()){const id=String(profile?.productId??"");
    if(profile?.active===false){profileStates[id]="PROFILE_INACTIVE";continue}
-   if(profile?.source==="automatic-closed-lots-v1"&&!eligibleAutomatic.has(id)){profileStates[id]="NO_APPROVED_PROFILE";continue}
+   if(automaticSources.has(profile?.source)&&!eligibleAutomatic.has(id)){profileStates[id]="NO_APPROVED_PROFILE";continue}
    if(profile?.approved!==true){profileStates[id]="NO_APPROVED_PROFILE";continue}
    try{validateProfile(profile);profiles.push(profile)}catch{profileStates[id]="INVALID_PROFILE";console.error("Color monitor profile invalid for product",id)}
   }

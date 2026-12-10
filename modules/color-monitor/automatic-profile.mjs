@@ -1,12 +1,11 @@
 import {validateProfile, pairReadings} from "./engine.mjs";
 import {createHash} from "node:crypto";
 
-// A finalized lot is evidence only when both sectors confirmed closure and its
-// production captures form a complete, unambiguous sequence.
+// Completed production capture sessions can provide evidence while the lot is open.
 export function buildAutomaticProfile(rows, productId, revision, now) {
  const lots=new Map();
  for(const row of rows) {
-  if(String(row.productId)!==String(productId)||row.completed!==true||row.productionClosed!==true||row.laboratoryClosed!==true||row.batchStatus!=="closed")continue;
+  if(String(row.productId)!==String(productId))continue;
   if(!lots.has(String(row.batchId)))lots.set(String(row.batchId),[]);
   lots.get(String(row.batchId)).push(row);
  }
@@ -63,7 +62,7 @@ export function buildAutomaticProfile(rows, productId, revision, now) {
  const finalValues=group.map(l=>l.pairs.at(-1).absorbance);
  const lead=Math.max(1,interval*.2);
  const sourceFingerprint=createHash("sha256").update(JSON.stringify(group.map(l=>[l.batchId,l.pairs.map(p=>[p.weightReadingId,p.colorReadingId,p.weight,p.absorbance,p.colorAt])]))).digest("hex");
- const profile={productId:String(productId),productCode:String(group[0].productCode??productId),description:"Referência derivada de lotes concluídos",revision,responsible:"PORTUS (automático)",updatedAt:now,approved:true,source:"automatic-closed-lots-v1",sourceBatchIds:group.map(l=>l.batchId),sourceFingerprint,
+ const profile={productId:String(productId),productCode:String(group[0].productCode??productId),description:"Referência derivada de capturas válidas",revision,responsible:"PORTUS (automático)",updatedAt:now,approved:true,source:"automatic-captures-v2",sourceBatchIds:group.map(l=>l.batchId),sourceFingerprint,
   finalMin:Math.min(...finalValues),finalMax:Math.max(...finalValues),finalTimeMin:duration,maxIntervalMin:interval+lead+1,preparationMin:lead/2,safetyMin:lead/2,pairWindowMin:Math.max(1,...group.flatMap(l=>l.pairs.map(p=>(Date.parse(p.colorAt)-Date.parse(p.weightAt))/60000)))+1,lateToleranceMin:Math.max(1,interval*.1),minRate:Math.min(...rates),maxRate:Math.max(...rates),wavelengthNm:group[0].wavelength,stations:group[0].stations,stages};
  try{return validateProfile(profile)}catch{return null}
 }
