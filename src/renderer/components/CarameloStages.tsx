@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { BatchHistory, BatchWithProduct, CarameloStageState } from "../../shared/ipc";
 import { BarcodeDisplay } from "./BarcodeDisplay";
+import { ArrowRight, Check, ChevronDown, ChevronRight, Circle, Clock3, FileText, FlaskConical, UserRound } from "lucide-react";
 
 const NAMES = ["Inversão", "Caramelização", "Evaporação", "Ajuste final"];
 const time = (value: string) => new Intl.DateTimeFormat("pt-BR", {
@@ -71,9 +72,9 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
     <header className="caramelo-stages__header">
       <button type="button" className="secondary caramelo-stages__toggle" aria-expanded={open}
         onClick={() => setOpen(value => !value)}>
-        <span aria-hidden="true">{open ? "⌄" : "›"}</span> #{batch.code} · {batch.productName}
+        {open ? <ChevronDown size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />} #{batch.code} · {batch.productName}
       </button>
-      <span className="caramelo-stages__operator">Operador: {batch.operatorName}</span>
+      <span className="caramelo-stages__operator"><UserRound size={16} aria-hidden="true" /> Operador: {batch.operatorName}</span>
       <span className="caramelo-stages__status">{batch.completed ? "CONCLUÍDO" : "ABERTO"}</span>
     </header>
     {open && <div ref={detailsRef} className="caramelo-stages__grid">
@@ -84,17 +85,17 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
           <span>LEITURAS<strong>{batch.readingsCount}</strong></span>
           <span>PRODUTO<strong>{batch.productName}</strong></span>
         </div>
-        <h3>Etapas do lote</h3>
-        {NAMES.map((name, index) => {
+        <h3>Etapas de produção</h3>
+        <div className="caramelo-stages__timeline">{NAMES.map((name, index) => {
           const completion = state?.completions.find(item => item.stage === index + 1);
           return <div className={`caramelo-stages__step ${completion ? "is-done" : state?.current === index + 1 && !state.finishedAt ? "is-current" : ""}`} key={name}>
-            <strong>{String(index + 1).padStart(2, "0")} {name}</strong>
-            <small>{completion ? `Concluída · ${completion.operator} · ${time(completion.at)}` : state?.current === index + 1 && !state.finishedAt ? "Em andamento" : "Aguardando início"}</small>
+            <span className="caramelo-stages__step-icon" aria-hidden="true">{completion ? <Check size={14} /> : state?.current === index + 1 && !state.finishedAt ? <Clock3 size={14} /> : <Circle size={16} />}</span>
+            <span className="caramelo-stages__step-body"><strong>{String(index + 1).padStart(2, "0")} {name}</strong><small> · {completion ? "Concluída" : state?.current === index + 1 && !state.finishedAt ? "Em andamento" : "Pendente"}</small></span>
           </div>;
-        })}
+        })}</div>
       </div>
       <div className="caramelo-stages__panel">
-        <h3>Análises · {NAMES[(state?.current ?? 1) - 1]}</h3>
+        <h3><FlaskConical size={22} aria-hidden="true" /> Análises · {NAMES[(state?.current ?? 1) - 1]}</h3>
         <div className="caramelo-stages__analysis-actions">
           <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || !!state?.finishedAt}>Selecionar análise ⌄</button>
           <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || !!state?.finishedAt}>+ Registrar resultado</button>
@@ -115,24 +116,23 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
           </label>
           <button type="button" disabled={!confirmed || pending || !canAdvance || !state || batch.completed}
             onClick={() => void advance()}>
-            {pending ? "Concluindo…" : state?.current === 4 ? "Concluir processo do lote" : "Concluir etapa e avançar"}
+            {pending ? "Concluindo…" : state?.current === 4 ? "Concluir processo do lote" : <><ArrowRight size={18} aria-hidden="true" /> Concluir etapa e avançar</>}
           </button>
         </>}
         {error && <p role="alert" className="error">{error}</p>}
       </div>
       <div className="caramelo-stages__panel">
-        <h3>Relatório do lote</h3>
+        <h3><FileText size={21} aria-hidden="true" /> Relatório do lote</h3>
         {NAMES.map((name, index) => {
           const readings = history?.sessions.flatMap(session => session.readings
             .filter(reading => reading.carameloStageNumber === index + 1)
-            .map(reading => ({ reading, session }))) ?? [];
+            .map(reading => reading)) ?? [];
           const completion = state?.completions.find(item => item.stage === index + 1);
-          return <div className="caramelo-stages__report-section" key={name}>
-            <strong>{String(index + 1).padStart(2, "0")} {name}</strong>
-            {readings.map(({ reading, session }) => <div key={reading.id}>
+          return <div className={`caramelo-stages__report-section ${completion ? "is-done" : state?.current === index + 1 && !state.finishedAt ? "is-current" : ""}`} key={name}>
+            <strong><span className="caramelo-stages__report-icon" aria-hidden="true">{completion ? <Check size={14} /> : state?.current === index + 1 && !state.finishedAt ? <Clock3 size={14} /> : <Circle size={16} />}</span>{String(index + 1).padStart(2, "0")} {name}{state?.current === index + 1 && !state.finishedAt && <em>Em andamento</em>}</strong>
+            {readings.map(reading => <div key={reading.id}>
               <span>{reading.equipmentName}</span><time>{time(reading.capturedAt)}</time>
               <span>{reading.valueParsed ?? reading.valueRaw}</span>
-              <small>{session.operatorName ?? session.operatorLogin ?? "—"}</small>
             </div>)}
             {!readings.length && <small>{index + 1 > (state?.current ?? 1) ? "Aguardando início" : "Sem análises vinculadas à etapa"}</small>}
             {completion && <small>Concluída por {completion.operator} às {time(completion.at)}</small>}

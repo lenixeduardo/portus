@@ -1717,6 +1717,45 @@ button.secondary:hover { background: var(--surface-raised); }
 .caramelo-stages__operations[open] { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 @media (max-width: 1280px) { .batch-row--caramelo .caramelo-stages__grid { grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.2fr); } .batch-row--caramelo .caramelo-stages__panel:last-child { grid-column: 1 / -1; } }
 @media (max-width: 800px) { .batch-row--caramelo .caramelo-stages__grid { grid-template-columns: 1fr; } .batch-row--caramelo .caramelo-stages__panel:last-child { grid-column: auto; } .caramelo-stages__operator { display: none; } }
+/* The production sequence follows the compact lot card used in the approved mockup. */
+.batch-row--caramelo .caramelo-stages__header { min-height: 54px; }
+.batch-row--caramelo .caramelo-stages__toggle { display: inline-flex; align-items: center; gap: 10px; }
+.batch-row--caramelo .caramelo-stages__toggle svg { color: var(--text-muted); flex: 0 0 auto; }
+.caramelo-stages__operator { display: inline-flex; align-items: center; gap: 10px; color: var(--text); }
+.batch-row--caramelo .caramelo-stages__grid { grid-template-columns: minmax(280px, .95fr) minmax(320px, 1.25fr) minmax(340px, 1.25fr); gap: 12px; }
+.batch-row--caramelo .caramelo-stages__panel { min-height: 438px; }
+.batch-row--caramelo .caramelo-stages__panel h3 { display: flex; align-items: center; gap: 12px; min-height: 27px; margin: 0 0 14px; }
+.batch-row--caramelo .caramelo-stages__panel h3 svg { color: var(--accent); }
+.caramelo-stages__barcode { padding: 4px 12px 14px; }
+.caramelo-stages__barcode svg { max-height: 104px; }
+.caramelo-stages__timeline { position: relative; padding-left: 42px; }
+.caramelo-stages__timeline::before { content: ""; position: absolute; top: 17px; bottom: 17px; left: 17px; width: 2px; background: var(--border-strong); }
+.batch-row--caramelo .caramelo-stages__step { min-height: 38px; display: flex; align-items: center; margin: 8px 0; padding: 7px 10px; }
+.batch-row--caramelo .caramelo-stages__step.is-done { background: var(--success-dim); }
+.caramelo-stages__step-icon { position: absolute; left: -37px; width: 27px; height: 27px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--text-muted); border: 1px solid var(--text-muted); z-index: 1; }
+.caramelo-stages__step.is-done .caramelo-stages__step-icon { color: #03110f; background: var(--success); border-color: var(--success); }
+.caramelo-stages__step.is-current .caramelo-stages__step-icon { color: var(--accent); border-color: var(--accent); }
+.caramelo-stages__step-body { min-width: 0; white-space: nowrap; }
+.caramelo-stages__step-body strong { font-size: 12px; }
+.caramelo-stages__step-body small { font-size: 11px; }
+.batch-row--caramelo .caramelo-stages__reading-heading { margin-top: 5px; padding: 7px 10px; background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: 4px 4px 0 0; font-size: 12px; font-weight: 600; }
+.batch-row--caramelo .caramelo-stages__readings { border: 1px solid var(--border-strong); border-top: 0; border-radius: 0 0 4px 4px; margin-bottom: 20px; }
+.batch-row--caramelo .caramelo-stages__readings > div { padding: 7px 10px; font-size: 12px; }
+.batch-row--caramelo .caramelo-stages__panel > button:last-of-type { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 47px; }
+.batch-row--caramelo .caramelo-stages__report-section { padding: 4px 0 6px; border: 1px solid var(--border-strong); border-radius: 4px; margin: 6px 0; overflow: hidden; }
+.batch-row--caramelo .caramelo-stages__report-section > strong { display: flex; align-items: center; gap: 10px; min-height: 29px; padding: 3px 9px; font-size: 12px; }
+.batch-row--caramelo .caramelo-stages__report-section.is-done > strong { background: var(--success-dim); color: var(--text); }
+.batch-row--caramelo .caramelo-stages__report-section.is-current > strong { background: var(--accent-dim); color: var(--text); }
+.caramelo-stages__report-icon { width: 20px; height: 20px; display: inline-grid; place-items: center; color: var(--text-muted); }
+.is-done .caramelo-stages__report-icon { border-radius: 50%; background: var(--success); color: #03110f; }
+.is-current .caramelo-stages__report-icon { color: var(--accent); }
+.caramelo-stages__report-section em { margin-left: auto; padding: 3px 8px; border-radius: 4px; color: #03110f; background: var(--accent); font-size: 10px; font-style: normal; }
+.batch-row--caramelo .caramelo-stages__report-section > div { grid-template-columns: 1fr 55px 65px; padding: 4px 12px; font-size: 11px; }
+.batch-row--caramelo .caramelo-stages__report-section > div span:last-child { text-align: right; }
+.batch-row--caramelo .caramelo-stages__report-section > small { padding: 4px 12px; margin: 0; }
+.batch-row--caramelo .caramelo-stages__report-section.is-done > small { background: var(--success-dim); color: var(--success); font-weight: 600; }
+@media (max-width: 1280px) { .batch-row--caramelo .caramelo-stages__grid { grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.2fr); } }
+@media (max-width: 800px) { .batch-row--caramelo .caramelo-stages__grid { grid-template-columns: 1fr; } .caramelo-stages__operator { display: none; } }
 .batch-row > :last-child { border-right: 0; }
 .batch-row-capturing { border-color: var(--portus-aqua-500); }
 .batch-row__identity { display: grid; align-content: space-between; gap: 12px; }
