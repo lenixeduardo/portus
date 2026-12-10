@@ -463,7 +463,7 @@ export function Dashboard({
     sortDirection
   });
   const singleCaramelo = visibleBatches.length === 1
-    && visibleBatches[0].productName.trim().toLocaleLowerCase("pt-BR") === "caramelo";
+    && isCarameloFamily(visibleBatches[0].productName);
   const inProgressCount = batches.filter((batch) => !batch.completed).length;
   const completedCount = batches.filter((batch) => batch.completed).length;
   const filtersActive = batchCodeQuery.trim() !== "" || batchFilter !== "ALL"
@@ -769,7 +769,7 @@ function BatchRow({
     window.setTimeout(() => setCopyLabel("Copiar código"), 2000);
   }
 
-  if (centralMode && batch.productName.trim().toLocaleLowerCase("pt-BR") === "caramelo") {
+  if (centralMode && isCarameloFamily(batch.productName)) {
     return <article className="batch-row--caramelo">
       <CarameloStages
         batch={batch}
@@ -954,3 +954,5 @@ function formatDate(value: string | Date | null | undefined): string {
   if (!d) return "—";
   return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
+
+function isCarameloFamily(name:string):boolean { return /^(caramelo$|corpal(?:\s|$)|naturcor(?:\s|$))/i.test(name.trim()); }
