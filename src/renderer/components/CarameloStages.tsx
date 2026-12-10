@@ -57,7 +57,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
   return <section className="caramelo-stages" aria-label="Etapas de produção do caramelo">
     <button type="button" className="secondary caramelo-stages__toggle" aria-expanded={open}
       onClick={() => setOpen(value => !value)}>
-      {open ? "▾" : "▸"} Etapas de produção · {state ? NAMES[state.current - 1] : "Carregando"}
+      {open ? "▾" : "▸"} Etapas de produção{state ? ` · ${state.finishedAt ? "Processo concluído" : NAMES[state.current - 1]}` : open ? " · Carregando" : ""}
     </button>
     {open && <div className="caramelo-stages__grid">
       <div className="caramelo-stages__panel">
