@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {validateProfile} from "./engine.mjs";
+import {buildStageReferences} from "./stage-reference.mjs";
 import {buildAutomaticProfile} from "./automatic-profile.mjs";
 import {attendance,evidenceKey,ms} from "./lifecycle.mjs";
 const automaticSources=new Set(["automatic-closed-lots-v1","automatic-captures-v2"]);
@@ -15,10 +16,10 @@ const interval=Number(process.env.PORTUS_COLOR_POLL_SECONDS??15);
 if(!Number.isInteger(interval)||interval<5||interval>300)throw Error("Invalid polling interval");
 const pool=new pg.Pool({connectionString:store,max:2,connectionTimeoutMillis:5000,statement_timeout:20000});
 let stopped=false;process.on("SIGTERM",()=>stopped=true);process.on("SIGINT",()=>stopped=true);
-async function snapshot(profiles,profileStates) {
+async function snapshot(profiles,profileStates,stageReferences) {
  const dir=await mkdtemp(join(tmpdir(),"portus-color-"));
  try{
-  const file=join(dir,"profiles.json");await writeFile(file,JSON.stringify({profiles,profileStates}),{mode:0o600});
+  const file=join(dir,"profiles.json");await writeFile(file,JSON.stringify({profiles,profileStates,stageReferences}),{mode:0o600});
   return await new Promise((resolve,reject)=>{
    const child=spawn(process.execPath,[fileURLToPath(new URL("./run.mjs",import.meta.url)),file],{stdio:["ignore","pipe","ignore"],env:process.env});
    const chunks=[];let bytes=0;const timer=setTimeout(()=>child.kill(),45000);
@@ -62,7 +63,15 @@ async function tick(){
    try{validateProfile(profile);profiles.push(profile)}catch{profileStates[id]="INVALID_PROFILE";console.error("Color monitor profile invalid for product",id)}
   }
 
-  const report=await snapshot(profiles,profileStates), now=report.generatedAt;
+  const stageReferences=[];
+  for(const entry of buildStageReferences(historicalRows.length>100000?[]:historicalRows,new Date().toISOString())){
+   if(!entry.profile)continue;
+   const {rows:[previous]}=await db.query("SELECT revision,profile FROM color_monitor.stage_profiles WHERE product_id=$1 AND stage_number=$2 AND wavelength_nm=$3 ORDER BY revision DESC LIMIT 1",[entry.productId,entry.stageNumber,entry.wavelengthNm]);
+   const profile=previous?.profile?.sourceFingerprint===entry.profile.sourceFingerprint?previous.profile:{...entry.profile,revision:Number(previous?.revision??0)+1};
+   if(profile!==previous?.profile)await db.query("INSERT INTO color_monitor.stage_profiles(product_id,stage_number,wavelength_nm,revision,profile) VALUES($1,$2,$3,$4,$5)",[entry.productId,entry.stageNumber,entry.wavelengthNm,profile.revision,profile]);
+   stageReferences.push(profile);
+  }
+  const report=await snapshot(profiles,profileStates,stageReferences), now=report.generatedAt;
   for(const batch of report.batches){batch.referenceDiagnostic=referenceDiagnostics[String(batch.productId)]??{sourceLimitExceeded:historicalRows.length>100000};}
   for(const batch of report.batches)console.log(JSON.stringify({event:"color_batch",batchId:batch.batchId,batchCode:batch.batchCode,currentStage:batch.currentStage,observationCurves:batch.observationCurves?.map(c=>({stage:c.stage,wavelengthNm:c.wavelengthNm,status:c.status,points:c.points.length})),referenceDiagnostic:batch.referenceDiagnostic,pairs:batch.pairs?.length??0,productId:batch.productId,readings:batch.readings?.length??0,rejected:batch.readingIssues?.length??0,rejectionCodes:batch.readingIssues?.map(x=>x.code)??[],lastAbsorbance:batch.readings?.at(-1)?.absorbance??null,profileState:batch.status??"APPROVED",forecastStatus:batch.forecast?.status??null}));
   const {rows:[snap]}=await db.query("INSERT INTO color_monitor.snapshots(observed_at,payload) VALUES($1,$2) RETURNING id",[now,report]);
