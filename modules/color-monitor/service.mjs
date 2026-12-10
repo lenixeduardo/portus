@@ -29,21 +29,24 @@ async function snapshot(profiles,profileStates) {
  }finally{await rm(dir,{recursive:true,force:true})}
 }
 async function tick(){
+ const started=Date.now();
  const db=await pool.connect();
  try{
   await db.query("BEGIN");
   const {rows:[lock]}=await db.query("SELECT pg_try_advisory_xact_lock(20261204,179) AS acquired");
-  if(!lock.acquired){await db.query("ROLLBACK");return}
+  if(!lock.acquired){await db.query("ROLLBACK");console.log(JSON.stringify({event:"color_cycle",status:"LOCK_BUSY"}));return}
   const {rows:versions}=await db.query("SELECT DISTINCT ON(product_id) product_id, revision, profile FROM color_monitor.profiles ORDER BY product_id,revision DESC");
   const latest=new Map(versions.map(v=>[String(v.product_id),v]));
   const {rows:historicalRows}=await db.query('SELECT * FROM portus_color.completed_batch_readings ORDER BY "batchId", "capturedAt", id LIMIT 100001');
   const historical=historicalRows.length>100000?[]:historicalRows;
   if(historicalRows.length>100000)console.error("Automatic color reference unavailable: historical source exceeds validated processing bound");
-  const eligibleAutomatic=new Set();
+  const eligibleAutomatic=new Set(), referenceDiagnostics={};
   for(const id of new Set(historical.map(r=>String(r.productId)))) {
    const previous=latest.get(id);
    if(previous?.profile?.active===false)continue;
-   const candidate=buildAutomaticProfile(historical,id,Number(previous?.revision??0)+1,new Date().toISOString());
+   const diagnostic={};
+   const candidate=buildAutomaticProfile(historical,id,Number(previous?.revision??0)+1,new Date().toISOString(),diagnostic);
+   referenceDiagnostics[id]=diagnostic;
    if(!candidate)continue;
    eligibleAutomatic.add(id);
    if(previous?.profile?.approved===true&&!automaticSources.has(previous.profile.source))continue;
@@ -60,7 +63,8 @@ async function tick(){
   }
 
   const report=await snapshot(profiles,profileStates), now=report.generatedAt;
-  for(const batch of report.batches)console.log(JSON.stringify({event:"color_batch",batchId:batch.batchId,productId:batch.productId,readings:batch.readings?.length??0,rejected:batch.readingIssues?.length??0,rejectionCodes:batch.readingIssues?.map(x=>x.code)??[],lastAbsorbance:batch.readings?.at(-1)?.absorbance??null,profileState:batch.status??"APPROVED",forecastStatus:batch.forecast?.status??null}));
+  for(const batch of report.batches){batch.referenceDiagnostic=referenceDiagnostics[String(batch.productId)]??{sourceLimitExceeded:historicalRows.length>100000};}
+  for(const batch of report.batches)console.log(JSON.stringify({event:"color_batch",batchId:batch.batchId,batchCode:batch.batchCode,referenceDiagnostic:batch.referenceDiagnostic,pairs:batch.pairs?.length??0,productId:batch.productId,readings:batch.readings?.length??0,rejected:batch.readingIssues?.length??0,rejectionCodes:batch.readingIssues?.map(x=>x.code)??[],lastAbsorbance:batch.readings?.at(-1)?.absorbance??null,profileState:batch.status??"APPROVED",forecastStatus:batch.forecast?.status??null}));
   const {rows:[snap]}=await db.query("INSERT INTO color_monitor.snapshots(observed_at,payload) VALUES($1,$2) RETURNING id",[now,report]);
   for(const batch of report.batches){
    if(!batch.forecast)continue;
@@ -82,6 +86,7 @@ async function tick(){
    if(prediction)await db.query("INSERT INTO color_monitor.alarms(prediction_id,batch_id,product_id,scheduled_at,issued_at,tolerance_minutes,baseline_reading_id,baseline_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",[prediction.id,batch.batchId,batch.productId,f.alarmAt,now,profile.lateToleranceMin,last?.colorReadingId??null,last?.colorAt??null]);
   }
   await db.query("COMMIT");
+  console.log(JSON.stringify({event:"color_cycle",status:"COMMITTED",durationMs:Date.now()-started,batches:report.batches.length,profiles:profiles.length,historicalRows:historicalRows.length}));
  }catch(e){await db.query("ROLLBACK").catch(()=>{});throw e}finally{db.release()}
 }
-try{while(!stopped){try{await tick();console.log("Color monitor snapshot committed")}catch{console.error("Color monitor cycle failed; dashboard freshness must be checked")}if(!stopped)await sleep(interval*1000)}}finally{await pool.end()}
+try{while(!stopped){try{await tick()}catch(e){console.error("Color monitor cycle failed; code="+String(e?.code??"UNKNOWN"))}if(!stopped)await sleep(interval*1000)}}finally{await pool.end()}

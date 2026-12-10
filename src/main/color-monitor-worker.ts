@@ -1,3 +1,4 @@
+import { createInterface } from "node:readline";
 import { logWarn, logInfo } from "./logger";
 import { app } from "electron";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
@@ -28,8 +29,8 @@ export function startColorMonitorWorker(): void {
   }
   const current=spawn(node,[script],{env:{...process.env,PORTUS_DATABASE_URL:url},stdio:["ignore","pipe","pipe"],windowsHide:true});
   child=current;
-  current.stdout?.on("data",()=>logInfo("color-monitor","Ciclo do monitoramento concluído."));
-  current.stderr?.on("data",()=>logWarn("color-monitor","Ciclo do monitoramento falhou; verificar perfis, banco e serviço."));
+  if(current.stdout)createInterface({input:current.stdout}).on("line",line=>{if(line.startsWith("{")){try{const event=JSON.parse(line);if(["color_batch","color_cycle","color_reference"].includes(event.event))logInfo("color-monitor",JSON.stringify(event));}catch{logWarn("color-monitor","Evento de diagnóstico inválido.");}}else if(line==="Color monitor snapshot committed")logInfo("color-monitor",line);});
+  if(current.stderr)createInterface({input:current.stderr}).on("line",line=>{logWarn("color-monitor",line.replace(/(?:postgres(?:ql)?:\/\/)[^\s]+/gi,"[conexão omitida]").slice(0,1000));});
   const restart=()=>{
     if(child!==current)return;
     child=undefined;
