@@ -14,4 +14,4 @@ Sem histórico elegível, o sistema exibe as leituras reais e explica que aguard
 
 ## Instalação e validação
 
-Aplicar as migrations 040 e 041 antes de iniciar o serviço atualizado. O instalador deve conceder SELECT na view `portus_color.completed_batch_readings` e INSERT em `color_monitor.profiles` à credencial operacional. Verificar uma revisão com `source=automatic-captures-v2` e `sourceBatchIds`, os snapshots dos lotes abertos e a ausência de previsões para produtos sem histórico. Ensaiar lotes finalizados, forçados, reabertos e com equipamentos inconsistentes na homologação antes da publicação.
+Aplicar as migrations 040 e 042 antes de iniciar o serviço atualizado. O instalador deve conceder SELECT na view `portus_color.completed_batch_readings` e INSERT em `color_monitor.profiles` à credencial operacional. Verificar uma revisão com `source=automatic-captures-v2` e `sourceBatchIds`, os snapshots dos lotes abertos e a ausência de previsões para produtos sem histórico. Ensaiar lotes finalizados, forçados, reabertos e com equipamentos inconsistentes na homologação antes da publicação.
