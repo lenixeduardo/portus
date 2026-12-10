@@ -462,6 +462,8 @@ export function Dashboard({
     codeQuery: batchCodeQuery,
     sortDirection
   });
+  const singleCaramelo = visibleBatches.length === 1
+    && visibleBatches[0].productName.trim().toLocaleLowerCase("pt-BR") === "caramelo";
   const inProgressCount = batches.filter((batch) => !batch.completed).length;
   const completedCount = batches.filter((batch) => batch.completed).length;
   const filtersActive = batchCodeQuery.trim() !== "" || batchFilter !== "ALL"
@@ -535,7 +537,7 @@ export function Dashboard({
         <ScannerPanel state={{ phase: "idle" }} message="Supervisor: revise o lote concluído para finalizar ou reabrir pelo Histórico." />
       )}
 
-      {!isOperational && !loading && batches.length > 0 && (
+      {!isOperational && !loading && batches.length > 0 && !(singleCaramelo && batches.length === 1 && !filtersActive) && (
         <div className="batch-list-controls" aria-label="Filtros de lote">
           <div className="batch-filter-tabs" role="tablist" aria-label="Filtrar lotes por setor">
             <FilterTab label="Todos" count={batches.length} active={batchFilter === "ALL"} onClick={() => setBatchFilter("ALL")} />
@@ -767,6 +769,23 @@ function BatchRow({
     window.setTimeout(() => setCopyLabel("Copiar código"), 2000);
   }
 
+  if (centralMode && batch.productName.trim().toLocaleLowerCase("pt-BR") === "caramelo") {
+    return <article className="batch-row--caramelo">
+      <CarameloStages
+        batch={batch}
+        canAdvance={canCapture && !isLaboratoryStageView}
+        onCapture={onCapture}
+        onAdvanced={onStageAdvanced}
+        expandInitially
+        onPrint={onPrint}
+        onClose={onClose}
+        canFinalize={canFinalize}
+        canMarkCompleted={canMarkCompleted}
+        onCompletedChange={onCompletedChange}
+      />
+    </article>;
+  }
+
   return (
     <article className={`batch-row ${isCapturing ? "batch-row-capturing" : ""}`}>
       <section className="batch-row__identity">
@@ -855,9 +874,6 @@ function BatchRow({
           )}
         </div>
       </div>
-      {centralMode && batch.productName.trim().toLocaleLowerCase("pt-BR") === "caramelo" && (
-        <CarameloStages batch={batch} canAdvance={canCapture && !isLaboratoryStageView} onCapture={onCapture} onAdvanced={onStageAdvanced} expandInitially={expandStages} />
-      )}
     </article>
   );
 }

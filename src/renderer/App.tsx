@@ -246,6 +246,7 @@ export function App() {
         <Sidebar user={user} current={route} onNavigate={setRoute} onLogout={handleLogout} onReportError={() => setShowReportError(true)} />
         <div className="main-area">
           <div className="topbar">
+            {route === "dashboard" && <div className="topbar__title"><h2>Lotes Ativos</h2></div>}
             <div className="topbar__spacer" aria-hidden="true" />
             <div className="topbar__telemetry">
               <DatabaseStatusBadge status={databaseStatus} user={user} />

@@ -68,7 +68,7 @@ const fixtures = [
   }
 ];
 
-async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN") {
+async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN", shownBatches = fixtures) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -93,7 +93,23 @@ async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN"
       capture: { onEnded: () => () => {}, isActive: async () => false },
       central: {
         status: async () => status,
-        batches: { listOpen: async () => batches }
+        batches: {
+          listOpen: async () => batches,
+          getCarameloStages: async () => ({ ok: true, data: {
+            current: 2, completions: [{ stage: 1, operator: "Ana Souza", at: "2026-12-09T09:35:00Z" }]
+          } })
+        },
+        history: { getBatch: async () => ({ ok: true, data: {
+          batch: batches[0], sessions: [{ id: 1, startedAt: "2026-12-09T09:00:00Z", status: "completed",
+            readings: [
+              { id: 1, carameloStageNumber: 1, equipmentName: "pH", valueRaw: "2,30", capturedAt: "2026-12-09T09:10:00Z" },
+              { id: 2, carameloStageNumber: 1, equipmentName: "pH", valueRaw: "2,80", capturedAt: "2026-12-09T09:25:00Z" },
+              { id: 3, carameloStageNumber: 1, equipmentName: "Temperatura", valueRaw: "95 °C", capturedAt: "2026-12-09T09:30:00Z" },
+              { id: 4, carameloStageNumber: 2, equipmentName: "Cor", valueRaw: "0,210", capturedAt: "2026-12-09T10:00:00Z" },
+              { id: 5, carameloStageNumber: 2, equipmentName: "Cor", valueRaw: "0,320", capturedAt: "2026-12-09T10:50:00Z" },
+              { id: 6, carameloStageNumber: 2, equipmentName: "Cor", valueRaw: "0,440", capturedAt: "2026-12-09T11:30:00Z" }
+            ] }]
+        } }) }
       },
       users: { findByBarcode: async () => null },
       settings: {
@@ -107,11 +123,37 @@ async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN"
       },
       log: { error: async () => {} }
     };
-  }, { appVersion: version, batches: fixtures, role, sectorCode });
+  }, { appVersion: version, batches: shownBatches, role, sectorCode });
   await page.goto(baseURL, { waitUntil: "networkidle" });
-  await page.locator(".batch-row").first().waitFor({ timeout: 15000 });
+  await page.locator(".batch-row, .batch-row--caramelo").first().waitFor({ timeout: 15000 });
   return { page, errors };
 }
+
+test("Controle do caramelo no renderer real", async () => {
+  const batch = { ...fixtures[0], code: "000123", productName: "Caramelo", operatorName: "Ana Souza", readingsCount: 6 };
+  const { page, errors } = await openDashboard(1672, 940, "supervisor", "PRODUCTION", [batch]);
+  try {
+    await page.locator(".caramelo-stages__step").first().waitFor();
+    assert.equal(await page.locator(".caramelo-stages__toggle").getAttribute("aria-expanded"), "true");
+    assert.equal(await page.locator(".caramelo-stages__panel").count(), 3);
+    assert.match(await page.locator(".caramelo-stages__header").textContent(), /#000123 · Caramelo.*Operador: Ana Souza.*ABERTO/s);
+    assert.equal(await page.locator(".caramelo-stages__barcode svg").count(), 1);
+    assert.equal(await page.locator(".caramelo-stages__step").count(), 4);
+    assert.match(await page.locator(".caramelo-stages__panel").nth(1).textContent(), /0,210.*0,320.*0,440/s);
+    const advance = page.getByRole("button", { name: "Concluir etapa e avançar" });
+    assert.equal(await advance.isDisabled(), true);
+    await page.waitForTimeout(650);
+    const bounds = await advance.boundingBox();
+    assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 940,
+      "Ação principal precisa ficar visível ao expandir as etapas");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      "Painéis não podem gerar rolagem horizontal");
+    await page.screenshot({ path: join(screenshotDir, "caramelo-actual.png"), fullPage: true, animations: "disabled" });
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
 
 for (const [label, width, height] of [
   ["desktop", 1600, 900],
