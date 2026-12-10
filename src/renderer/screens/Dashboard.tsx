@@ -5,6 +5,7 @@ import type { BatchWithProduct } from "../../shared/ipc";
 import { canCaptureLaboratory, isLaboratoryUser } from "../../shared/laboratory-access";
 import { isUserBarcode } from "../../shared/user-barcode";
 import { CaptureModal } from "../components/CaptureModal";
+import { CarameloStages } from "../components/CarameloStages";
 import { EquipmentSelectionModal } from "../components/EquipmentSelectionModal";
 import { BarcodeDisplay } from "../components/BarcodeDisplay";
 import { BarcodeModal } from "../components/BarcodeModal";
@@ -491,6 +492,9 @@ export function Dashboard({
         onClose={() => handleClose(b)}
         onCapture={() => void handleStartCapture(b)}
         onPrint={() => handlePrintBarcode(b)}
+        onStageAdvanced={() => void reload()}
+        expandStages={isOperational && scannedBatchId === b.id}
+        isLaboratoryStageView={isLaboratory}
       />
     );
   }
@@ -722,7 +726,10 @@ function BatchRow({
   onCompletedChange,
   onClose,
   onCapture,
-  onPrint
+  onPrint,
+  onStageAdvanced,
+  expandStages,
+  isLaboratoryStageView
 }: {
   batch: BatchWithProduct;
   isCapturing: boolean;
@@ -735,6 +742,9 @@ function BatchRow({
   onClose: () => void;
   onCapture: () => void;
   onPrint: () => void;
+  onStageAdvanced: () => void;
+  expandStages: boolean;
+  isLaboratoryStageView: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [copyLabel, setCopyLabel] = useState("Copiar código");
@@ -845,6 +855,9 @@ function BatchRow({
           )}
         </div>
       </div>
+      {centralMode && batch.productName.trim().toLocaleLowerCase("pt-BR") === "caramelo" && (
+        <CarameloStages batch={batch} canAdvance={canCapture && !isLaboratoryStageView} onCapture={onCapture} onAdvanced={onStageAdvanced} expandInitially={expandStages} />
+      )}
     </article>
   );
 }

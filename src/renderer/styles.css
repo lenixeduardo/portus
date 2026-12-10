@@ -28,6 +28,26 @@
   color-scheme: dark;
 }
 
+/* Controle de etapas anexado à linha de lote existente. */
+.caramelo-stages { grid-column: 1 / -1; width: 100%; border-top: 1px solid var(--border-strong); padding-top: 12px; }
+.caramelo-stages__toggle { width: 100%; text-align: left; color: var(--accent) !important; }
+.caramelo-stages__grid { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(260px, 1.3fr) minmax(260px, 1.3fr); gap: 12px; margin-top: 12px; }
+.caramelo-stages__panel { min-width: 0; padding: 14px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 4px; }
+.caramelo-stages__panel h3 { font-family: 'Syne', sans-serif; font-size: 15px; margin-bottom: 14px; }
+.caramelo-stages__step { display: grid; gap: 4px; padding: 9px; margin: 6px 0; border: 1px solid var(--border); border-radius: 4px; }
+.caramelo-stages__step.is-current { border-color: var(--accent); color: var(--accent); }
+.caramelo-stages__step.is-done { border-color: var(--success-border); color: var(--success); }
+.caramelo-stages__step small, .caramelo-stages__report-section small { color: var(--text-muted); }
+.caramelo-stages__readings { margin: 12px 0; max-height: 215px; overflow: auto; }
+.caramelo-stages__readings > div, .caramelo-stages__report-section > div { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
+.caramelo-stages__report-section { padding: 8px 0; border-top: 1px solid var(--border-strong); }
+.caramelo-stages__report-section > div { grid-template-columns: 1fr auto auto auto; }
+.caramelo-stages__report-section > small { display: block; margin-top: 6px; }
+.caramelo-stages__confirmation { margin: 16px 0 !important; }
+.caramelo-stages__panel > button:last-of-type { width: 100%; }
+@media (max-width: 1100px) { .caramelo-stages__grid { grid-template-columns: 1fr 1fr; } .caramelo-stages__panel:last-child { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .caramelo-stages__grid { grid-template-columns: 1fr; } .caramelo-stages__panel:last-child { grid-column: auto; } }
+
 [data-theme="light"] {
   --bg: #f7f9f9;
   --surface: #ffffff;
@@ -1660,6 +1680,7 @@ button.secondary:hover { background: var(--surface-raised); }
   border-radius: 4px;
 }
 .batch-row > * { min-width: 0; padding: 22px; border-right: 1px solid var(--border); }
+.batch-row > .caramelo-stages { padding: 12px 22px 18px; border-right: 0; }
 .batch-row > :last-child { border-right: 0; }
 .batch-row-capturing { border-color: var(--portus-aqua-500); }
 .batch-row__identity { display: grid; align-content: space-between; gap: 12px; }

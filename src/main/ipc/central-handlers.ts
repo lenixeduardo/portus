@@ -25,6 +25,7 @@ import {
 } from "../db/central-batches-repo";
 import { getCentralProduct, findCentralProductByBarcodePrefix } from "../db/central-products-repo";
 import { getCentralBatchHistory } from "../db/central-history-repo";
+import { advanceCarameloStage, getCarameloStageState } from "../db/caramelo-stages-repo";
 import { administrativeBatchSchema, closeBatchSchema, createBatchSchema } from "../validation/schemas";
 import { compose, requireAuth, validateInput } from "./middleware";
 
@@ -58,6 +59,35 @@ function unavailable<T>(): ServiceResult<T> {
 }
 
 export function registerCentralHandlers(): void {
+  ipcMain.handle(IPC.centralCarameloStagesGet,
+    compose([requireAuth, validateInput(closeBatchSchema)])(
+      async (_e, input: { id: number }): Promise<ServiceResult<import("../../shared/ipc").CarameloStageState | null>> => {
+        const user = getCurrentUser();
+        if (!user || !isCentralDatabaseConfigured()) return unavailable();
+        try {
+          const { assertCentralReadAccess } = await import("../db/central-batches-repo");
+          await assertCentralReadAccess(user.username, getUserOperationalSector(user));
+          return { ok: true, data: await getCarameloStageState(input.id) };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "Falha ao consultar etapas." };
+        }
+      }
+    ));
+
+  ipcMain.handle(IPC.centralCarameloStagesAdvance,
+    compose([requireAuth, validateInput(closeBatchSchema)])(
+      async (_e, input: { id: number }): Promise<ServiceResult<import("../../shared/ipc").CarameloStageState>> => {
+        const user = getCurrentUser();
+        if (!user || !isCentralDatabaseConfigured()) return unavailable();
+        if (user.sectorCode !== "PRODUCTION" && user.role !== "master")
+          return { ok: false, error: "Somente a Produção pode concluir uma etapa." };
+        try {
+          return { ok: true, data: await advanceCarameloStage(input.id, user.id) };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "Falha ao avançar etapa." };
+        }
+      }
+    ));
   ipcMain.handle(IPC.centralStatus, async () => {
     const mode = getCentralDatabaseMode();
     const required = isCentralDatabaseRequired();

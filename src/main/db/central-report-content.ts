@@ -9,11 +9,13 @@ const reportDateFormatter = new Intl.DateTimeFormat("pt-BR", {
 
 export function buildCsvContent(history: BatchHistory): string {
   const lines: string[] = [];
+  const stageNames = ["Inversão", "Caramelização", "Evaporação", "Ajuste final"];
   const header = [
     "Lote", "Produto", "Operador", "Abertura do Lote",
     "Sessão", "Início Sessão", "Fim Sessão",
     "Status Sessão", "Setor", "Responsável", "Login", "Computador", "Equipamento", "Slot", "Valor Bruto", "Valor Numérico", "Capturado em", "Comprimento de onda (nm)"
   ];
+  if (history.carameloStages) header.push("Etapa da produção");
   lines.push(header.join(";"));
 
   const { batch, sessions } = history;
@@ -25,7 +27,8 @@ export function buildCsvContent(history: BatchHistory): string {
       lines.push(
         [batch.code, batch.productName, batch.operatorName, formatExcelDate(batch.openedAt),
           sessionNum, formatExcelDate(session.startedAt), formatExcelDate(session.endedAt), session.status,
-          sectorLabel(session.sectorCode), session.operatorName ?? "", session.operatorLogin ?? "", session.stationCode ?? "", "", "", "", "", "", ""]
+          sectorLabel(session.sectorCode), session.operatorName ?? "", session.operatorLogin ?? "", session.stationCode ?? "", "", "", "", "", "", "",
+          ...(history.carameloStages ? [""] : [])]
           .map(csvCell).join(";")
       );
       continue;
@@ -35,7 +38,8 @@ export function buildCsvContent(history: BatchHistory): string {
         [batch.code, batch.productName, batch.operatorName, formatExcelDate(batch.openedAt),
           sessionNum, formatExcelDate(session.startedAt), formatExcelDate(session.endedAt), session.status,
           sectorLabel(session.sectorCode), session.operatorName ?? "", session.operatorLogin ?? "", session.stationCode ?? "", reportEquipmentName(r.equipmentName),
-          r.slotIndex >= 0 ? r.slotIndex + 1 : "", r.valueRaw, formatExcelDecimal(r.valueParsed), formatExcelDate(r.capturedAt), formatExcelDecimal(r.wavelengthNm?.toString())]
+          r.slotIndex >= 0 ? r.slotIndex + 1 : "", r.valueRaw, formatExcelDecimal(r.valueParsed), formatExcelDate(r.capturedAt), formatExcelDecimal(r.wavelengthNm?.toString()),
+          ...(history.carameloStages ? [r.carameloStageNumber ? stageNames[r.carameloStageNumber - 1] : "Sem etapa atribuída"] : [])]
           .map(csvCell).join(";")
       );
     }

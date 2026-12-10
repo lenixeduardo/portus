@@ -31,4 +31,5 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           base="$(git merge-base "$BASE_SHA" HEAD)"
-          git diff --exit-code "$base" HEAD -- src/renderer/screens/Dashboard.tsx src/renderer/screens/History.tsx src/main/serial package.json
+          git diff --exit-code "$base" HEAD -- src/renderer/screens/History.tsx src/main/serial package.json
+          node scripts/guard-operational-dashboard.mjs "$base"

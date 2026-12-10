@@ -1,6 +1,7 @@
 import type { BatchAuditEvent, BatchHistory, BatchWithProduct, CaptureSessionRecord, ReadingRecord } from "../../shared/ipc";
 import { centralQuery } from "./central-connection";
 import { assertCentralReadAccess, toCentralTimestamp } from "./central-batches-repo";
+import { getCarameloStageState } from "./caramelo-stages-repo";
 
 interface HistoryRow {
   session_id: number;
@@ -9,6 +10,7 @@ interface HistoryRow {
   session_timeout_seconds: number;
   session_status: "active" | "completed" | "cancelled";
   reading_id: number | null;
+  caramelo_stage_number: number | null;
   wavelength_nm: number | null;
   value_raw: string | null;
   value_parsed: string | null;
@@ -65,7 +67,7 @@ export async function getCentralBatchHistory(
             COALESCE(cu.display_name, cu.username) AS operator_name,
             cu.username AS operator_login,
             s.code AS sector_code, st.code AS station_code, st.name AS station_name,
-            r.id AS reading_id, r.value_raw,
+            r.id AS reading_id, r.value_raw, r.caramelo_stage_number,
             CASE WHEN cs.wavelength_equipment_id = r.equipment_id THEN cs.wavelength_nm END AS wavelength_nm,
             r.value_parsed, r.captured_at, e.id AS equipment_id,
             COALESCE(NULLIF(trim(profile.config->>'name'), ''), e.name) AS equipment_name
@@ -104,6 +106,7 @@ export async function getCentralBatchHistory(
     }
     if (row.reading_id !== null) {
       const reading: ReadingRecord = {
+        carameloStageNumber: row.caramelo_stage_number ?? undefined,
         id: row.reading_id,
         equipmentId: row.equipment_id ?? 0,
         equipmentName: row.equipment_name ?? "—",
@@ -158,5 +161,7 @@ export async function getCentralBatchHistory(
     stationCode: row.station_code ?? undefined
   }));
 
-  return { batch, sessions: Array.from(sessions.values()), auditEvents };
+  const carameloStages = await getCarameloStageState(batchId);
+  return { batch, sessions: Array.from(sessions.values()), auditEvents,
+    carameloStages: carameloStages ?? undefined };
 }
