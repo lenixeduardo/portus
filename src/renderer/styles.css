@@ -1355,6 +1355,7 @@ label.checkbox input { width: auto; }
 .sidebar-action:hover { background: var(--surface-raised); color: var(--text); opacity: 1; }
 .topbar { height: 72px; padding: 0 24px; background: var(--surface); border-bottom-color: var(--border-strong); }
 .topbar__spacer { flex: 1; }
+.topbar__title { display: none; }
 .topbar__title h2 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
 .topbar__telemetry { display: flex; align-items: center; gap: 16px; height: 100%; white-space: nowrap; }
 .topbar__separator { width: 1px; height: 28px; background: var(--border-strong); }
@@ -1756,6 +1757,30 @@ button.secondary:hover { background: var(--surface-raised); }
 .batch-row--caramelo .caramelo-stages__report-section.is-done > small { background: var(--success-dim); color: var(--success); font-weight: 600; }
 @media (max-width: 1280px) { .batch-row--caramelo .caramelo-stages__grid { grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.2fr); } }
 @media (max-width: 800px) { .batch-row--caramelo .caramelo-stages__grid { grid-template-columns: 1fr; } .caramelo-stages__operator { display: none; } }
+@media (min-width: 1281px) {
+  .app-shell:has(.batch-row--caramelo) .sidebar { width: 280px; }
+  .app-shell:has(.batch-row--caramelo) .main-area { position: relative; }
+  .app-shell:has(.batch-row--caramelo) .topbar { height: 56px; padding-right: 64px; }
+  .app-shell:has(.batch-row--caramelo) .topbar__telemetry { gap: 10px; }
+  .app-shell:has(.batch-row--caramelo) .topbar__separator,
+  .app-shell:has(.batch-row--caramelo) .view-status,
+  .app-shell:has(.batch-row--caramelo) .scanner-status { display: none; }
+  .app-shell:has(.batch-row--caramelo) .database-status--connected { padding: 8px 12px; border: 1px solid var(--success-border); border-radius: 4px; background: var(--success-dim); color: var(--success); }
+  .app-shell:has(.batch-row--caramelo) .topbar { padding-left: 36px; }
+  .app-shell:has(.batch-row--caramelo) .topbar__title { display: block; }
+  .app-shell:has(.batch-row--caramelo) .content { position: relative; padding: 14px 64px 28px 36px; }
+  .app-shell:has(.batch-row--caramelo) .page-heading { display: none; }
+  .app-shell:has(.batch-row--caramelo) .dashboard-actions { position: absolute; z-index: 1; top: 14px; right: 64px; min-height: 45px; margin: 0; }
+  .app-shell:has(.batch-row--caramelo) .dashboard-actions__buttons button { min-height: 45px; }
+  .app-shell:has(.batch-row--caramelo) .scanner-panel { display: grid; grid-template-columns: minmax(200px, .9fr) minmax(230px, 1.05fr) minmax(340px, 1.1fr); gap: 12px; padding: 0; margin-bottom: 14px; min-height: 45px; border: 0; background: transparent; }
+  .app-shell:has(.batch-row--caramelo) .scanner-panel--idle::before { content: "●  Base central conectada"; display: flex; align-items: center; padding: 0 16px; border: 1px solid var(--accent-border); border-radius: 4px; color: var(--accent); background: var(--accent-dim); font-size: 13px; }
+  .app-shell:has(.batch-row--caramelo) .scanner-panel__copy { min-height: 45px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--surface); }
+  .app-shell:has(.batch-row--caramelo) .scanner-panel__copy > svg { width: 18px; }
+  .app-shell:has(.batch-row--caramelo) .scanner-panel__copy strong { display: none; }
+  .app-shell:has(.batch-row--caramelo) .scanner-panel__copy span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app-shell:has(.batch-row--caramelo) .scanner-panel__barcode { display: none; }
+  .app-shell:has(.batch-row--caramelo) .batch-list { gap: 10px; }
+}
 .batch-row > :last-child { border-right: 0; }
 .batch-row-capturing { border-color: var(--portus-aqua-500); }
 .batch-row__identity { display: grid; align-content: space-between; gap: 12px; }
