@@ -24,9 +24,15 @@ $partial=$OutputPath+".partial"
 if (Test-Path -LiteralPath $partial) { throw "Arquivo temporario ja existe." }
 $utf8=New-Object System.Text.UTF8Encoding($false)
 function Invoke-Psql([string]$sql) {
- $result = & $psql -X -q -A -t -v ON_ERROR_STOP=1 -h $DatabaseHost -p $Port -U $AdminUser -d $DatabaseName -c $sql 2>&1
- if ($LASTEXITCODE -ne 0) { throw "Consulta de exportacao PostgreSQL falhou: $($result -join ' ')" }
- return ,@($result)
+ # Pass SQL through stdin to preserve quoted identifiers on Windows PowerShell 5.1.
+ $previousEncoding = $OutputEncoding
+ try {
+   $OutputEncoding = $utf8
+   $result = $sql | & $psql -X -q -A -t -v ON_ERROR_STOP=1 -h $DatabaseHost -p $Port -U $AdminUser -d $DatabaseName --no-password -f - 2>&1
+   $exitCode = $LASTEXITCODE
+ } finally { $OutputEncoding = $previousEncoding }
+ if ($exitCode -ne 0) { throw "Consulta de exportacao PostgreSQL falhou: $($result -join ' ')" }
+ return @($result)
 }
 try {
  if ($Format -ne "json") {
@@ -36,7 +42,7 @@ try {
  } else {
    # A consulta unica monta um snapshot consistente de todas as tabelas.
    # JSON e data-only; pg_dump e a opcao de restauracao completa.
-   $tables=@(Invoke-Psql "SELECT format('%I.%I',n.nspname,c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' ORDER BY n.nspname,c.relname;")
+   $tables=@(Invoke-Psql "SELECT format('%I.%I',n.nspname,c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%' ORDER BY n.nspname,c.relname;")
    $tables=@($tables | Where-Object { $_ -and $_ -notmatch '^\s*$' })
    $parts=New-Object 'System.Collections.Generic.List[string]'
    foreach($table in $tables) {
