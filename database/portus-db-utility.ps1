@@ -696,6 +696,7 @@ $timer.Add_Tick({
         elseif ($script:action -eq "import-legacy") { "Dados históricos importados e conciliados. Backups preservados." }
         elseif ($script:action -eq "cleanup-preview") { "Revise os registros preselecionados na previa." }
         elseif ($script:action -eq "cleanup-test-data") { "Registros selecionados removidos. Backup preservado." }
+        elseif ($script:action -eq "backup") { "Backup concluido com sucesso." }
         else { "Verificacao de IP e rede concluida." }
       $status.ForeColor = [System.Drawing.ColorTranslator]::FromHtml("#166534")
       $statusDot.ForeColor = UiColor "success"
