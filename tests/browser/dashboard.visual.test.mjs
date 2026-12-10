@@ -137,7 +137,12 @@ test("Controle do caramelo no renderer real", async () => {
     await page.locator(".caramelo-stages__step").first().waitFor();
     assert.equal(await page.locator(".caramelo-stages__step").count(), 4);
     assert.match(await page.locator(".caramelo-stages__panel").nth(1).textContent(), /0,210.*0,320.*0,440/s);
-    assert.equal(await page.getByRole("button", { name: "Concluir etapa e avançar" }).isDisabled(), true);
+    const advance = page.getByRole("button", { name: "Concluir etapa e avançar" });
+    assert.equal(await advance.isDisabled(), true);
+    await page.waitForTimeout(650);
+    const bounds = await advance.boundingBox();
+    assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 940,
+      "Ação principal precisa ficar visível ao expandir as etapas");
     await page.screenshot({ path: join(screenshotDir, "caramelo-actual.png"), fullPage: true, animations: "disabled" });
     assert.deepEqual(errors, []);
   } finally {

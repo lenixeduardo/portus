@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BatchHistory, BatchWithProduct, CarameloStageState } from "../../shared/ipc";
 
 const NAMES = ["Inversão", "Caramelização", "Evaporação", "Ajuste final"];
@@ -14,7 +14,13 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
   expandInitially: boolean;
 }) {
   const [open, setOpen] = useState(expandInitially);
+  const detailsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (expandInitially) setOpen(true); }, [expandInitially]);
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => detailsRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
   const [state, setState] = useState<CarameloStageState | null>(null);
   const [history, setHistory] = useState<BatchHistory | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -59,7 +65,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
       onClick={() => setOpen(value => !value)}>
       {open ? "▾" : "▸"} Etapas de produção{state ? ` · ${state.finishedAt ? "Processo concluído" : NAMES[state.current - 1]}` : open ? " · Carregando" : ""}
     </button>
-    {open && <div className="caramelo-stages__grid">
+    {open && <div ref={detailsRef} className="caramelo-stages__grid">
       <div className="caramelo-stages__panel">
         <h3>Etapas do lote</h3>
         {NAMES.map((name, index) => {
@@ -73,6 +79,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
       <div className="caramelo-stages__panel">
         <h3>Análises · {NAMES[(state?.current ?? 1) - 1]}</h3>
         <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || !!state?.finishedAt}>Iniciar leitura</button>
+        <div className="caramelo-stages__reading-heading" aria-hidden="true"><span>Análise</span><span>Hora</span><span>Resultado</span></div>
         <div className="caramelo-stages__readings">
           {history?.sessions.flatMap(session => session.readings
             .filter(reading => reading.carameloStageNumber === state?.current)

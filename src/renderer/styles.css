@@ -39,6 +39,9 @@
 .caramelo-stages__step.is-done { border-color: var(--success-border); color: var(--success); }
 .caramelo-stages__step small, .caramelo-stages__report-section small { color: var(--text-muted); }
 .caramelo-stages__readings { margin: 12px 0; max-height: 215px; overflow: auto; }
+.caramelo-stages__reading-heading { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; margin-top: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-strong); color: var(--text-muted); font-size: 11px; }
+.caramelo-stages__reading-heading span:nth-child(2) { min-width: 50px; }
+.caramelo-stages__reading-heading span:nth-child(3) { min-width: 65px; text-align: right; }
 .caramelo-stages__readings > div, .caramelo-stages__report-section > div { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
 .caramelo-stages__report-section { padding: 8px 0; border-top: 1px solid var(--border-strong); }
 .caramelo-stages__report-section > div { grid-template-columns: 1fr auto auto auto; }
