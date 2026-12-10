@@ -200,7 +200,12 @@ GRANT SELECT ON portus_color.completed_batch_readings TO :"app_user";
 GRANT SELECT ON ALL TABLES IN SCHEMA color_monitor TO :"app_user";
 GRANT INSERT ON color_monitor.profiles TO :"app_user";
 GRANT INSERT ON color_monitor.snapshots, color_monitor.predictions, color_monitor.alarms, color_monitor.attendance TO :"app_user";
-GRANT USAGE ON ALL SEQUENCES IN SCHEMA color_monitor TO :"app_user";
+-- pg_dump reads sequence values; USAGE alone does not authorize SELECT.
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA color_monitor TO :"app_user";
+-- Migrations run as the administrative role; cover its future sequences.
+ALTER DEFAULT PRIVILEGES IN SCHEMA color_monitor GRANT USAGE, SELECT ON SEQUENCES TO :"app_user";
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_user";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO :"app_user";
 GRANT INSERT, DELETE ON color_monitor.simulation_runs TO :"app_user";
 GRANT SELECT ON caramelo_batch_stages, caramelo_stage_completions TO :"app_user";
 GRANT EXECUTE ON FUNCTION portus_advance_caramelo_stage(BIGINT, BIGINT) TO :"app_user";
