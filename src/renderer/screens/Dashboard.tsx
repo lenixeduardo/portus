@@ -773,7 +773,7 @@ function BatchRow({
     return <article className="batch-row--caramelo">
       <CarameloStages
         batch={batch}
-        canAdvance={canCapture && !isLaboratoryStageView}
+        canAdvance={canCapture}
         onCapture={onCapture}
         onAdvanced={onStageAdvanced}
         expandInitially

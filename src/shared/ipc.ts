@@ -87,6 +87,7 @@ export const IPC = {
   centralBatchesReopen: "central:batches:reopen",
   centralCarameloStagesGet: "central:caramelo-stages:get",
   centralCarameloStagesAdvance: "central:caramelo-stages:advance",
+  centralCarameloStagesRelease: "central:caramelo-stages:release",
   centralHistoryGetBatch: "central:history:get-batch"
 } as const;
 
@@ -229,6 +230,7 @@ export interface BatchHistory {
 export interface CarameloStageState {
   current: number;
   finishedAt?: string;
+  finalAnalysisRelease?: boolean;
   completions: { stage: number; operator: string; at: string }[];
 }
 
@@ -448,6 +450,7 @@ export interface SerialReaderApi {
       reopen(id: number, justification: string): Promise<ServiceResult<BatchWithProduct>>;
       getCarameloStages(id: number): Promise<ServiceResult<CarameloStageState | null>>;
       advanceCarameloStage(id: number, expectedStage: number): Promise<ServiceResult<CarameloStageState>>;
+      releaseForFinalAnalysis(id: number): Promise<ServiceResult<CarameloStageState>>;
     };
     history: {
       getBatch(id: number): Promise<ServiceResult<BatchHistory>>;
