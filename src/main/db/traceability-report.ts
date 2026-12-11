@@ -202,9 +202,18 @@ export function buildBatchPrintHtml(history: BatchHistory): string {
         responsible: session.operatorName ?? "—", station: session.stationCode ?? "—"
       })).join("")
       + (completion ? `<tr><td colspan="5">Conclusão: ${esc(completion.operator)} · ${esc(formatDate(completion.at))}</td></tr>` : "");
-  }).join("") + (history.sessions.some(session => session.readings.some(reading => !reading.carameloStageNumber))
+  }).join("") + (stages.finalAnalysisRelease ? `<tr class="stage-heading"><th colspan="5">ANÁLISE DE LIBERAÇÃO</th></tr>`
+    + history.sessions.flatMap(session => session.readings.filter(reading => !reading.carameloStageNumber
+      && !!stages.releasedAt && new Date(reading.capturedAt).getTime() >= new Date(stages.releasedAt).getTime())
+      .map(reading => renderRow({ at: reading.capturedAt, sector: sectorLabel(session.sectorCode),
+        login: session.operatorLogin ?? "—", event: reportEquipmentName(reading.equipmentName),
+        result: withWavelength(reading.valueParsed ?? reading.valueRaw, reading.wavelengthNm),
+        responsible: session.operatorName ?? "—", station: session.stationCode ?? "—" }))).join("") : "")
+    + (history.sessions.some(session => session.readings.some(reading => !reading.carameloStageNumber
+      && (!stages.finalAnalysisRelease || !stages.releasedAt || new Date(reading.capturedAt).getTime() < new Date(stages.releasedAt).getTime())))
     ? `<tr class="stage-heading"><th colspan="5">LEITURAS ANTERIORES SEM ETAPA ATRIBUÍDA</th></tr>`
-      + history.sessions.flatMap(session => session.readings.filter(reading => !reading.carameloStageNumber)
+      + history.sessions.flatMap(session => session.readings.filter(reading => !reading.carameloStageNumber
+        && (!stages.finalAnalysisRelease || !stages.releasedAt || new Date(reading.capturedAt).getTime() < new Date(stages.releasedAt).getTime()))
         .map(reading => renderRow({ at: reading.capturedAt, sector: sectorLabel(session.sectorCode),
           login: session.operatorLogin ?? "—", event: reportEquipmentName(reading.equipmentName),
           result: withWavelength(reading.valueParsed ?? reading.valueRaw, reading.wavelengthNm),

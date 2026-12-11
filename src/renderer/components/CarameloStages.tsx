@@ -9,13 +9,12 @@ const time = (value: string) => new Intl.DateTimeFormat("pt-BR", {
 }).format(new Date(value));
 
 export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expandInitially,
-  onPrint, onClose, canFinalize, canMarkCompleted, onCompletedChange }: {
+  onClose, canFinalize, canMarkCompleted, onCompletedChange }: {
   batch: BatchWithProduct;
   canAdvance: boolean;
   onCapture: () => void;
   onAdvanced: () => void;
   expandInitially: boolean;
-  onPrint: () => void;
   onClose: () => void;
   canFinalize: boolean;
   canMarkCompleted: boolean;
@@ -35,6 +34,14 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
   const [releaseChecked, setReleaseChecked] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [selectedEquipment, setSelectedEquipment] = useState("");
+  useEffect(() => setSelectedEquipment(""), [batch.id, state?.current, state?.finalAnalysisRelease]);
+  const isReleaseReading = (reading: { carameloStageNumber?: number; capturedAt: string }) =>
+    !!state?.finalAnalysisRelease && !!state.releasedAt && !reading.carameloStageNumber
+      && new Date(reading.capturedAt).getTime() >= new Date(state.releasedAt).getTime();
+  const stageReadings = history?.sessions.flatMap(session => session.readings
+    .filter(reading => reading.carameloStageNumber === state?.current || isReleaseReading(reading))) ?? [];
+  const equipmentNames = [...new Set(stageReadings.map(reading => reading.equipmentName))].sort((a, b) => a.localeCompare(b, "pt-BR"));
 
   useEffect(() => {
     if (!open) return;
@@ -104,7 +111,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
           <span>PRODUTO<strong>{batch.productName}</strong></span>
         </div>
         <h3>Etapas de produção</h3>
-        {state?.finalAnalysisRelease && <p>Liberação para análise final registrada. As etapas restantes foram dispensadas.</p>}
+        {state?.finalAnalysisRelease && <p>Análise de liberação registrada. As etapas restantes foram dispensadas.</p>}
         <div className="caramelo-stages__timeline">{NAMES.map((name, index) => {
           const completion = state?.completions.find(item => item.stage === index + 1);
           return <div className={`caramelo-stages__step ${completion ? "is-done" : state?.current === index + 1 && !state.finishedAt ? "is-current" : ""}`} key={name}>
@@ -116,13 +123,17 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
       <div className="caramelo-stages__panel">
         <h3><FlaskConical size={22} aria-hidden="true" /> Análises · {NAMES[(state?.current ?? 1) - 1]}</h3>
         <div className="caramelo-stages__analysis-actions">
-          <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || !!state?.finishedAt}>Selecionar análise ⌄</button>
+          <select className="secondary" aria-label="Selecionar análise por equipamento" value={selectedEquipment}
+            onChange={event => setSelectedEquipment(event.target.value)}>
+            <option value="">Todas as análises</option>
+            {equipmentNames.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
           <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || !!state?.finishedAt}>+ Registrar resultado</button>
         </div>
         <div className="caramelo-stages__reading-heading" aria-hidden="true"><span>Análise</span><span>Hora</span><span>Resultado</span></div>
         <div className="caramelo-stages__readings">
           {history?.sessions.flatMap(session => session.readings
-            .filter(reading => reading.carameloStageNumber === state?.current)
+            .filter(reading => (reading.carameloStageNumber === state?.current || isReleaseReading(reading)) && (!selectedEquipment || reading.equipmentName === selectedEquipment))
             .map(reading => <div key={`${session.id}-${reading.id}`}>
               <span>{reading.equipmentName}</span><time>{time(reading.capturedAt)}</time>
               <strong>{reading.valueParsed ?? reading.valueRaw}</strong>
@@ -140,10 +151,10 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
           </button>
           <label className="checkbox caramelo-stages__confirmation">
             <input type="checkbox" checked={releaseChecked} disabled={!canAdvance || pending || batch.completed}
-              onChange={event => setReleaseChecked(event.target.checked)} /> Liberação para análise final
+              onChange={event => setReleaseChecked(event.target.checked)} /> Análise de liberação
           </label>
           {releaseChecked && <button type="button" disabled={pending || !canAdvance} onClick={() => void release()}>
-            {pending ? "Liberando…" : "Confirmar liberação para análise final"}
+            {pending ? "Liberando…" : "Confirmar análise de liberação"}
           </button>}
         </>}
         {error && <p role="alert" className="error">{error}</p>}
@@ -155,23 +166,30 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
             .filter(reading => reading.carameloStageNumber === index + 1)
             .map(reading => reading)) ?? [];
           const completion = state?.completions.find(item => item.stage === index + 1);
-          return <div className={`caramelo-stages__report-section ${completion ? "is-done" : state?.current === index + 1 && !state.finishedAt ? "is-current" : ""}`} key={name}>
-            <strong><span className="caramelo-stages__report-icon" aria-hidden="true">{completion ? <Check size={14} /> : state?.current === index + 1 && !state.finishedAt ? <Clock3 size={14} /> : <Circle size={16} />}</span>{String(index + 1).padStart(2, "0")} {name}{state?.current === index + 1 && !state.finishedAt && <em>Em andamento</em>}</strong>
+          const current = !state?.finalAnalysisRelease && state?.current === index + 1 && !state.finishedAt;
+          return <div className={`caramelo-stages__report-section ${completion ? "is-done" : current ? "is-current" : ""}`} key={name}>
+            <strong><span className="caramelo-stages__report-icon" aria-hidden="true">{completion ? <Check size={14} /> : current ? <Clock3 size={14} /> : <Circle size={16} />}</span>{String(index + 1).padStart(2, "0")} {name}{current && <em>Em andamento</em>}{!completion && state?.finalAnalysisRelease && <em>Dispensada</em>}</strong>
             {readings.map(reading => <div key={reading.id}>
               <span>{reading.equipmentName}</span><time>{time(reading.capturedAt)}</time>
               <span>{reading.valueParsed ?? reading.valueRaw}</span>
             </div>)}
-            {!readings.length && <small>{index + 1 > (state?.current ?? 1) ? "Aguardando início" : "Sem análises vinculadas à etapa"}</small>}
+            {!readings.length && <small>{state?.finalAnalysisRelease && !completion ? "Etapa dispensada" : index + 1 > (state?.current ?? 1) ? "Aguardando início" : "Sem análises vinculadas à etapa"}</small>}
             {completion && <small>Concluída por {completion.operator} às {time(completion.at)}</small>}
           </div>;
         })}
-        {history?.sessions.some(session => session.readings.some(reading => !reading.carameloStageNumber)) &&
+        {state?.finalAnalysisRelease && <div className="caramelo-stages__report-section">
+          <strong>Análise de liberação</strong>
+          {history?.sessions.flatMap(session => session.readings.filter(isReleaseReading).map(reading =>
+            <div key={reading.id}><span>{reading.equipmentName}</span><time>{time(reading.capturedAt)}</time>
+              <span>{reading.valueParsed ?? reading.valueRaw}</span></div>))}
+          {!history?.sessions.some(session => session.readings.some(isReleaseReading)) && <small>Aguardando análises de liberação</small>}
+        </div>}
+        {history?.sessions.some(session => session.readings.some(reading => !reading.carameloStageNumber && !isReleaseReading(reading))) &&
           <small>Leituras anteriores à implantação permanecem no histórico, sem etapa atribuída.</small>}
       </div>
     </div>}
     {open && <details className="caramelo-stages__operations">
       <summary>Operações adicionais do lote</summary>
-      <button type="button" className="secondary" onClick={onPrint}>Imprimir código de barras</button>
       {(state?.finishedAt || state?.finalAnalysisRelease) && <label className="checkbox">
         <input type="checkbox" checked={Boolean(batch.completed)} disabled={!canMarkCompleted}
           onChange={event => onCompletedChange(event.target.checked)} /> Lote concluído
