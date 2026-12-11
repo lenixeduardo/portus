@@ -21,7 +21,7 @@ export async function getCarameloStageState(batchId: number): Promise<CarameloSt
   };
 }
 
-export async function advanceCarameloStage(batchId: number, userId: number): Promise<CarameloStageState> {
-  await centralQuery("SELECT portus_advance_caramelo_stage($1, $2)", [batchId, userId]);
+export async function advanceCarameloStage(batchId: number, userId: number, expectedStage: number): Promise<CarameloStageState> {
+  await centralQuery("SELECT portus_advance_caramelo_stage($1, $2, $3)", [batchId, userId, expectedStage]);
   return (await getCarameloStageState(batchId))!;
 }

@@ -31,7 +31,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
   }, [open]);
   const [state, setState] = useState<CarameloStageState | null>(null);
   const [history, setHistory] = useState<BatchHistory | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
+  const [confirmedStage, setConfirmedStage] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -53,15 +53,17 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
     return () => { alive = false; };
   }, [batch.id, batch.readingsCount, open]);
 
+  const confirmed = !!state && confirmedStage === state.current;
+
   async function advance() {
-    if (!confirmed || pending) return;
+    if (!state || !confirmed || pending || !canAdvance || state.finishedAt || batch.completed) return;
     setPending(true);
     setError("");
     try {
-      const result = await window.api.central.batches.advanceCarameloStage(batch.id);
+      const result = await window.api.central.batches.advanceCarameloStage(batch.id, state.current);
       if (!result.ok) { setError(result.error); return; }
       setState(result.data);
-      setConfirmed(false);
+      setConfirmedStage(null);
       onAdvanced();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível concluir a etapa.");
@@ -110,8 +112,9 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
             </div>))}
         </div>
         {!state?.finishedAt && <>
+          <p className="muted">Para avançar, conclua uma captura de Produção com uma análise válida desta etapa.</p>
           <label className="checkbox caramelo-stages__confirmation">
-            <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
+            <input type="checkbox" checked={confirmed} disabled={!state || pending} onChange={event => setConfirmedStage(event.target.checked ? state?.current ?? null : null)} />
             Confirmo que as análises desta etapa são suficientes
           </label>
           <button type="button" disabled={!confirmed || pending || !canAdvance || !state || batch.completed}
