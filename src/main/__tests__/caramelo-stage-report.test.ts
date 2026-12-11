@@ -23,4 +23,20 @@ describe("relatório do caramelo por etapa", () => {
     expect(html).toContain("LEITURAS ANTERIORES SEM ETAPA ATRIBUÍDA");
     expect(html).toContain("Conclusão: ana");
   });
+  it("separa análises feitas após a liberação das leituras antigas", () => {
+    const history: BatchHistory = {
+      batch: { id: 2, productId: 1, code: "000124", status: "open", openedAt: "2026-12-09T09:00:00Z",
+        productName: "Caramelo", operatorName: "ana", readingsCount: 2 },
+      carameloStages: { current: 1, finalAnalysisRelease: true, releasedAt: "2026-12-09T10:00:00Z", completions: [] },
+      sessions: [{ id: 2, startedAt: "2026-12-09T09:00:00Z", timeoutSeconds: 30, status: "completed",
+        operatorLogin: "ana", sectorCode: "PRODUCTION", readings: [
+          { id: 5, equipmentId: 1, equipmentName: "pH", slotIndex: -1, valueRaw: "antigo", capturedAt: "2026-12-09T09:30:00Z" },
+          { id: 6, equipmentId: 1, equipmentName: "pH", slotIndex: -1, valueRaw: "liberado", capturedAt: "2026-12-09T10:30:00Z" }
+        ] }]
+    };
+    const html = buildBatchPrintHtml(history);
+    expect(html.indexOf("ANÁLISE DE LIBERAÇÃO")).toBeLessThan(html.indexOf("liberado"));
+    expect(html.indexOf("LEITURAS ANTERIORES SEM ETAPA ATRIBUÍDA")).toBeLessThan(html.indexOf("antigo"));
+    expect(html.indexOf("liberado")).toBeLessThan(html.indexOf("LEITURAS ANTERIORES SEM ETAPA ATRIBUÍDA"));
+  });
 });

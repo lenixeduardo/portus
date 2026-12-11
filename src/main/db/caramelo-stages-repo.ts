@@ -4,12 +4,13 @@ export interface CarameloStageState {
   current: number;
   finishedAt?: string;
   finalAnalysisRelease?: boolean;
+  releasedAt?: string;
   completions: { stage: number; operator: string; at: string }[];
 }
 
 export async function getCarameloStageState(batchId: number): Promise<CarameloStageState | null> {
-  const state = await centralQuery<{ current_stage: number; finished_at: Date | null; final_analysis_release: boolean }>(
-    "SELECT current_stage, finished_at, final_analysis_release FROM caramelo_batch_stages WHERE batch_id = $1", [batchId]);
+  const state = await centralQuery<{ current_stage: number; finished_at: Date | null; final_analysis_release: boolean; released_at: Date | null }>(
+    "SELECT current_stage, finished_at, final_analysis_release, released_at FROM caramelo_batch_stages WHERE batch_id = $1", [batchId]);
   if (!state.rows[0]) return null;
   const result = await centralQuery<{ stage_number: number; operator: string; completed_at: Date }>(
     `SELECT c.stage_number, u.username AS operator, c.completed_at
@@ -19,6 +20,7 @@ export async function getCarameloStageState(batchId: number): Promise<CarameloSt
     current: Number(state.rows[0].current_stage),
     finishedAt: state.rows[0].finished_at?.toISOString(),
     finalAnalysisRelease: state.rows[0].final_analysis_release,
+    releasedAt: state.rows[0].released_at?.toISOString(),
     completions: result.rows.map(row => ({ stage: Number(row.stage_number), operator: row.operator, at: row.completed_at.toISOString() }))
   };
 }

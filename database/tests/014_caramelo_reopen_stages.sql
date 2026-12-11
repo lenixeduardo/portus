@@ -42,7 +42,7 @@ BEGIN
     PERFORM set_batch_completed(batch_id_value, operator_id, application_id_value, production_id, true);
     RAISE EXCEPTION 'O lote reaberto foi concluído sem passar pelas etapas';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM <> 'Conclua as quatro etapas do caramelo antes de concluir o lote' THEN RAISE; END IF;
+    IF SQLERRM <> 'Conclua as quatro etapas ou libere para análise final antes de concluir o lote' THEN RAISE; END IF;
   END;
 
   SELECT id INTO STRICT staged_batch_id FROM open_batch(

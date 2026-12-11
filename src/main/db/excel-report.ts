@@ -216,8 +216,23 @@ function epaSheet(history: BatchHistory): string {
     ];
   }) : data;
   if (history.carameloStages) {
+    const releasedAt = history.carameloStages.releasedAt;
+    if (history.carameloStages.finalAnalysisRelease) {
+      const releaseReadings = history.sessions.flatMap(session => session.readings
+        .filter(reading => !reading.carameloStageNumber && !!releasedAt
+          && new Date(reading.capturedAt).getTime() >= new Date(releasedAt).getTime())
+        .map(reading => ({ session, reading })));
+      stageData.push(["ANÁLISE DE LIBERAÇÃO", "", "", "", "", "", "", ""],
+        ...releaseReadings.map(({ session, reading }) => [
+          session.stationCode || session.stationName || "", session.operatorLogin || "",
+          reportEquipmentName(reading.equipmentName),
+          withWavelength(reading.valueRaw || reading.valueParsed || "", reading.wavelengthNm),
+          "", "", excelDate(reading.capturedAt), ""
+        ]));
+    }
     const legacy = history.sessions.flatMap(session => session.readings
-      .filter(reading => !reading.carameloStageNumber)
+      .filter(reading => !reading.carameloStageNumber && (!history.carameloStages?.finalAnalysisRelease
+        || !releasedAt || new Date(reading.capturedAt).getTime() < new Date(releasedAt).getTime()))
       .map(reading => ({ session, reading })));
     if (legacy.length) stageData.push(
       ["LEITURAS ANTERIORES SEM ETAPA", "", "", "", "", "", "", ""],

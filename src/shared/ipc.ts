@@ -231,6 +231,7 @@ export interface CarameloStageState {
   current: number;
   finishedAt?: string;
   finalAnalysisRelease?: boolean;
+  releasedAt?: string;
   completions: { stage: number; operator: string; at: string }[];
 }
 

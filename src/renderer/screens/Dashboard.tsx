@@ -777,7 +777,6 @@ function BatchRow({
         onCapture={onCapture}
         onAdvanced={onStageAdvanced}
         expandInitially
-        onPrint={onPrint}
         onClose={onClose}
         canFinalize={canFinalize}
         canMarkCompleted={canMarkCompleted}
