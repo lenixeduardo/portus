@@ -164,7 +164,9 @@ const api: SerialReaderApi = {
       getCarameloStages: (id: number): Promise<ServiceResult<import("../shared/ipc").CarameloStageState | null>> =>
         ipcRenderer.invoke(IPC.centralCarameloStagesGet, { id }),
       advanceCarameloStage: (id: number, expectedStage: number): Promise<ServiceResult<import("../shared/ipc").CarameloStageState>> =>
-        ipcRenderer.invoke(IPC.centralCarameloStagesAdvance, { id, expectedStage })
+        ipcRenderer.invoke(IPC.centralCarameloStagesAdvance, { id, expectedStage }),
+      releaseForFinalAnalysis: (id: number): Promise<ServiceResult<import("../shared/ipc").CarameloStageState>> =>
+        ipcRenderer.invoke(IPC.centralCarameloStagesRelease, { id })
     },
     history: {
       getBatch: (id: number): Promise<ServiceResult<import("../shared/ipc").BatchHistory>> =>

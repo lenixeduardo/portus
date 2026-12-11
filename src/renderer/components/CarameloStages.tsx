@@ -32,6 +32,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
   const [state, setState] = useState<CarameloStageState | null>(null);
   const [history, setHistory] = useState<BatchHistory | null>(null);
   const [confirmedStage, setConfirmedStage] = useState<number | null>(null);
+  const [releaseChecked, setReleaseChecked] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -56,7 +57,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
   const confirmed = !!state && confirmedStage === state.current;
 
   async function advance() {
-    if (!state || !confirmed || pending || !canAdvance || state.finishedAt || batch.completed) return;
+    if (!state || !confirmed || pending || !canAdvance || state.finishedAt || state.finalAnalysisRelease || batch.completed) return;
     setPending(true);
     setError("");
     try {
@@ -67,6 +68,21 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
       onAdvanced();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível concluir a etapa.");
+    } finally { setPending(false); }
+  }
+
+  async function release() {
+    if (!state || !releaseChecked || pending || !canAdvance || state.finishedAt || state.finalAnalysisRelease || batch.completed) return;
+    setPending(true);
+    setError("");
+    try {
+      const result = await window.api.central.batches.releaseForFinalAnalysis(batch.id);
+      if (!result.ok) { setError(result.error); return; }
+      setState(result.data);
+      setReleaseChecked(false);
+      onAdvanced();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível liberar a análise final.");
     } finally { setPending(false); }
   }
 
@@ -88,11 +104,12 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
           <span>PRODUTO<strong>{batch.productName}</strong></span>
         </div>
         <h3>Etapas de produção</h3>
+        {state?.finalAnalysisRelease && <p>Liberação para análise final registrada. As etapas restantes foram dispensadas.</p>}
         <div className="caramelo-stages__timeline">{NAMES.map((name, index) => {
           const completion = state?.completions.find(item => item.stage === index + 1);
           return <div className={`caramelo-stages__step ${completion ? "is-done" : state?.current === index + 1 && !state.finishedAt ? "is-current" : ""}`} key={name}>
             <span className="caramelo-stages__step-icon" aria-hidden="true">{completion ? <Check size={14} /> : state?.current === index + 1 && !state.finishedAt ? <Clock3 size={14} /> : <Circle size={16} />}</span>
-            <span className="caramelo-stages__step-body"><strong>{String(index + 1).padStart(2, "0")} {name}</strong><small> · {completion ? "Concluída" : state?.current === index + 1 && !state.finishedAt ? "Em andamento" : "Pendente"}</small></span>
+            <span className="caramelo-stages__step-body"><strong>{String(index + 1).padStart(2, "0")} {name}</strong><small> · {completion ? "Concluída" : state?.finalAnalysisRelease ? "Dispensada" : state?.current === index + 1 && !state.finishedAt ? "Em andamento" : "Pendente"}</small></span>
           </div>;
         })}</div>
       </div>
@@ -111,7 +128,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
               <strong>{reading.valueParsed ?? reading.valueRaw}</strong>
             </div>))}
         </div>
-        {!state?.finishedAt && <>
+        {!state?.finishedAt && !state?.finalAnalysisRelease && <>
           <p className="muted">Para avançar, conclua uma captura de Produção com uma análise válida desta etapa.</p>
           <label className="checkbox caramelo-stages__confirmation">
             <input type="checkbox" checked={confirmed} disabled={!state || pending} onChange={event => setConfirmedStage(event.target.checked ? state?.current ?? null : null)} />
@@ -121,6 +138,13 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
             onClick={() => void advance()}>
             {pending ? "Concluindo…" : state?.current === 4 ? "Concluir processo do lote" : <><ArrowRight size={18} aria-hidden="true" /> Concluir etapa e avançar</>}
           </button>
+          <label className="checkbox caramelo-stages__confirmation">
+            <input type="checkbox" checked={releaseChecked} disabled={!canAdvance || pending || batch.completed}
+              onChange={event => setReleaseChecked(event.target.checked)} /> Liberação para análise final
+          </label>
+          {releaseChecked && <button type="button" disabled={pending || !canAdvance} onClick={() => void release()}>
+            {pending ? "Liberando…" : "Confirmar liberação para análise final"}
+          </button>}
         </>}
         {error && <p role="alert" className="error">{error}</p>}
       </div>
@@ -148,7 +172,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
     {open && <details className="caramelo-stages__operations">
       <summary>Operações adicionais do lote</summary>
       <button type="button" className="secondary" onClick={onPrint}>Imprimir código de barras</button>
-      {state?.finishedAt && <label className="checkbox">
+      {(state?.finishedAt || state?.finalAnalysisRelease) && <label className="checkbox">
         <input type="checkbox" checked={Boolean(batch.completed)} disabled={!canMarkCompleted}
           onChange={event => onCompletedChange(event.target.checked)} /> Lote concluído
       </label>}

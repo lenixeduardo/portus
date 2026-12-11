@@ -25,7 +25,7 @@ import {
 } from "../db/central-batches-repo";
 import { getCentralProduct, findCentralProductByBarcodePrefix } from "../db/central-products-repo";
 import { getCentralBatchHistory } from "../db/central-history-repo";
-import { advanceCarameloStage, getCarameloStageState } from "../db/caramelo-stages-repo";
+import { advanceCarameloStage, getCarameloStageState, releaseForFinalAnalysis } from "../db/caramelo-stages-repo";
 import { administrativeBatchSchema, closeBatchSchema, createBatchSchema } from "../validation/schemas";
 import { compose, requireAuth, validateInput } from "./middleware";
 
@@ -80,12 +80,26 @@ export function registerCentralHandlers(): void {
       async (_e, input: z.infer<typeof advanceCarameloStageSchema>): Promise<ServiceResult<import("../../shared/ipc").CarameloStageState>> => {
         const user = getCurrentUser();
         if (!user || !isCentralDatabaseConfigured()) return unavailable();
-        if (user.sectorCode !== "PRODUCTION" && user.role !== "master")
-          return { ok: false, error: "Somente a Produção pode concluir uma etapa." };
+        if (user.sectorCode !== "PRODUCTION" && user.sectorCode !== "LABORATORY" && user.role !== "master")
+          return { ok: false, error: "Somente Produção ou Laboratório podem concluir uma etapa." };
         try {
           return { ok: true, data: await advanceCarameloStage(input.id, user.id, input.expectedStage) };
         } catch (error) {
           return { ok: false, error: error instanceof Error ? error.message : "Falha ao avançar etapa." };
+        }
+      }
+    ));
+  ipcMain.handle(IPC.centralCarameloStagesRelease,
+    compose([requireAuth, validateInput(closeBatchSchema)])(
+      async (_e, input: { id: number }): Promise<ServiceResult<import("../../shared/ipc").CarameloStageState>> => {
+        const user = getCurrentUser();
+        if (!user || !isCentralDatabaseConfigured()) return unavailable();
+        if (user.sectorCode !== "PRODUCTION" && user.sectorCode !== "LABORATORY" && user.role !== "master")
+          return { ok: false, error: "Somente Produção ou Laboratório podem liberar a análise final." };
+        try {
+          return { ok: true, data: await releaseForFinalAnalysis(input.id, user.id) };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : "Falha ao liberar análise final." };
         }
       }
     ));
