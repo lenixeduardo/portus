@@ -19,7 +19,7 @@ export function buildStageReferences(rows,now){
   const scoped=rows.filter(r=>String(r.productId)===productId&&Number(r.stageNumber)===stage);
   // Conservative: mixed wavelength lots are rejected by the existing validated builder.
   const diagnostic={};
-  const candidate=buildAutomaticProfile(scoped,productId,1,now,diagnostic);
+  const candidate=buildAutomaticProfile(scoped,productId,1,now,diagnostic,{targetWavelength:wave});
   const profile=candidate?.wavelengthNm===wave?{...candidate,stageNumber:stage}:null;
   return {key,productId,stageNumber:stage,wavelengthNm:wave,diagnostic,profile};
  });

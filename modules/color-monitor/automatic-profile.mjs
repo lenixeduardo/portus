@@ -2,7 +2,7 @@ import {validateProfile, pairReadings} from "./engine.mjs";
 import {createHash} from "node:crypto";
 
 // Completed production capture sessions can provide evidence while the lot is open.
-export function buildAutomaticProfile(rows, productId, revision, now, diagnostic = {}) {
+export function buildAutomaticProfile(rows, productId, revision, now, diagnostic = {}, { targetWavelength = null } = {}) {
  const lots=new Map();
  for(const row of rows) {
   if(String(row.productId)!==String(productId))continue;
@@ -18,6 +18,8 @@ export function buildAutomaticProfile(rows, productId, revision, now, diagnostic
   if(spectra.length<3){reject("INSUFFICIENT_SPECTRA");continue;}
   const wavelength=Number(spectra[0].wavelengthNm);
   if(!Number.isFinite(wavelength)||wavelength<=0||wavelength>1500||spectra.some(r=>Number(r.wavelengthNm)!==wavelength)){reject("INVALID_WAVELENGTH");continue;}
+  // Reject mixed lots before selecting a wavelength, so filtering never salvages part of a lot.
+  if(targetWavelength!==null&&wavelength!==targetWavelength)continue;
   const stations=[];
   let invalid=false;
   for(const stationId of new Set(spectra.map(r=>String(r.stationId)))) {
