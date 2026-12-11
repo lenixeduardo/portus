@@ -67,6 +67,9 @@ jobs:
       - name: Validar sequência obrigatória das etapas de produção
         run: psql -X -v ON_ERROR_STOP=1 -f database/tests/013_caramelo_stage_order.sql
 
+      - name: Validar Inversão na reabertura de lotes antigos
+        run: psql -X -v ON_ERROR_STOP=1 -f database/tests/014_caramelo_reopen_stages.sql
+
       - name: Validar seed opt-in admin/admin em PostgreSQL real
         shell: bash
         run: |
