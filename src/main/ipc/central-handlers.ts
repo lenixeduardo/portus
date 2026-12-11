@@ -29,6 +29,7 @@ import { advanceCarameloStage, getCarameloStageState } from "../db/caramelo-stag
 import { administrativeBatchSchema, closeBatchSchema, createBatchSchema } from "../validation/schemas";
 import { compose, requireAuth, validateInput } from "./middleware";
 
+const advanceCarameloStageSchema = closeBatchSchema.extend({ expectedStage: z.number().int().min(1).max(4) });
 const reopenBatchSchema = closeBatchSchema.extend({ justification: z.string().trim().max(1000).optional() });
 
 async function auditAdministrativeReason(userId: number, batchId: number, action: string, justification: string): Promise<void> {
@@ -75,14 +76,14 @@ export function registerCentralHandlers(): void {
     ));
 
   ipcMain.handle(IPC.centralCarameloStagesAdvance,
-    compose([requireAuth, validateInput(closeBatchSchema)])(
-      async (_e, input: { id: number }): Promise<ServiceResult<import("../../shared/ipc").CarameloStageState>> => {
+    compose([requireAuth, validateInput(advanceCarameloStageSchema)])(
+      async (_e, input: z.infer<typeof advanceCarameloStageSchema>): Promise<ServiceResult<import("../../shared/ipc").CarameloStageState>> => {
         const user = getCurrentUser();
         if (!user || !isCentralDatabaseConfigured()) return unavailable();
         if (user.sectorCode !== "PRODUCTION" && user.role !== "master")
           return { ok: false, error: "Somente a Produção pode concluir uma etapa." };
         try {
-          return { ok: true, data: await advanceCarameloStage(input.id, user.id) };
+          return { ok: true, data: await advanceCarameloStage(input.id, user.id, input.expectedStage) };
         } catch (error) {
           return { ok: false, error: error instanceof Error ? error.message : "Falha ao avançar etapa." };
         }

@@ -208,7 +208,7 @@ GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_user";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO :"app_user";
 GRANT INSERT, DELETE ON color_monitor.simulation_runs TO :"app_user";
 GRANT SELECT ON caramelo_batch_stages, caramelo_stage_completions TO :"app_user";
-GRANT EXECUTE ON FUNCTION portus_advance_caramelo_stage(BIGINT, BIGINT) TO :"app_user";
+GRANT EXECUTE ON FUNCTION portus_advance_caramelo_stage(BIGINT, BIGINT, INTEGER) TO :"app_user";
 '@
   $colorGrantFile = Join-Path ([IO.Path]::GetTempPath()) ("portus-color-grants-" + [guid]::NewGuid() + ".sql")
   Write-Utf8NoBom $colorGrantFile $colorGrantSql

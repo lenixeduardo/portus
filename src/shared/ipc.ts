@@ -447,7 +447,7 @@ export interface SerialReaderApi {
       forceClose(id: number, justification: string): Promise<ServiceResult<BatchWithProduct>>;
       reopen(id: number, justification: string): Promise<ServiceResult<BatchWithProduct>>;
       getCarameloStages(id: number): Promise<ServiceResult<CarameloStageState | null>>;
-      advanceCarameloStage(id: number): Promise<ServiceResult<CarameloStageState>>;
+      advanceCarameloStage(id: number, expectedStage: number): Promise<ServiceResult<CarameloStageState>>;
     };
     history: {
       getBatch(id: number): Promise<ServiceResult<BatchHistory>>;
