@@ -406,7 +406,7 @@ export function Dashboard({
     setBatches((current) => current.map((item) => item.id === res.data.id ? res.data : item));
   }
 
-  async function handlePrintBarcode(batch: BatchWithProduct) {
+  async function handlePrintReport(batch: BatchWithProduct) {
     const result = await window.api.history.printBatch(batch.id);
     if (!result.ok) setScannerError(result.error);
   }
@@ -493,7 +493,7 @@ export function Dashboard({
         onCompletedChange={(completed) => void handleCompletedChange(b, completed)}
         onClose={() => handleClose(b)}
         onCapture={() => void handleStartCapture(b)}
-        onPrint={() => handlePrintBarcode(b)}
+        onPrint={() => handlePrintReport(b)}
         onStageAdvanced={() => void reload()}
         expandStages={isOperational && scannedBatchId === b.id}
         isLaboratoryStageView={isLaboratory}
@@ -777,6 +777,7 @@ function BatchRow({
         onCapture={onCapture}
         onAdvanced={onStageAdvanced}
         expandInitially
+        onPrintReport={onPrint}
         onClose={onClose}
         canFinalize={canFinalize}
         canMarkCompleted={canMarkCompleted}

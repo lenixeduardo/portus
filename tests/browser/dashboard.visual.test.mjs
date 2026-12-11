@@ -90,6 +90,7 @@ async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN"
         stationCode: "TESTE", postgresServiceStatus: "running"
       }) },
       updates: { check: async () => null, verify: async () => ({ status: "current" }) },
+      history: { printBatch: async () => { window.__reportPrints = (window.__reportPrints || 0) + 1; return { ok: true, data: true }; } },
       capture: { onEnded: () => () => {}, isActive: async () => false },
       central: {
         status: async () => status,
@@ -140,6 +141,16 @@ test("Controle do caramelo no renderer real", async () => {
     assert.equal(await page.locator(".caramelo-stages__barcode svg").count(), 1);
     assert.equal(await page.locator(".caramelo-stages__step").count(), 4);
     assert.match(await page.locator(".caramelo-stages__panel").nth(1).textContent(), /0,210.*0,320.*0,440/s);
+    const captureButton = page.getByRole("button", { name: "+ Registrar resultado" });
+    const actionsBounds = await page.locator(".caramelo-stages__analysis-actions").boundingBox();
+    const captureBounds = await captureButton.boundingBox();
+    assert.ok(actionsBounds && captureBounds && captureBounds.x >= actionsBounds.x
+      && captureBounds.x + captureBounds.width <= actionsBounds.x + actionsBounds.width,
+    "O botão de captura deve caber integralmente no painel de análises");
+    await page.getByRole("combobox", { name: "Selecionar análise por equipamento" }).selectOption("Cor");
+    assert.equal(await page.locator(".caramelo-stages__readings > div").count(), 3);
+    await page.getByRole("button", { name: "Imprimir relatório" }).click();
+    assert.equal(await page.evaluate(() => window.__reportPrints), 1);
     const advance = page.getByRole("button", { name: "Concluir etapa e avançar" });
     assert.equal(await advance.isDisabled(), true);
     await page.waitForTimeout(650);
