@@ -21,9 +21,10 @@ export async function getCarameloStageState(batchId: number): Promise<CarameloSt
       WHERE c.batch_id = $1 ORDER BY c.stage_number`, [batchId]);
   const history = await centralQuery<CaramelHistory>(
     `SELECT total, ended_at AS ended, operator_name AS operator, final_notice AS notice,
-       coalesce((SELECT json_agg(json_build_object('pos',pos,'color',color,'at',at_time,'elapsed',elapsed) ORDER BY pos)
+       CASE WHEN ended_at IS NULL THEN 'Em andamento' WHEN operator_name IS NULL THEN 'Etapa dispensada' WHEN started_at<=(SELECT activated_at FROM caramel_rule) THEN 'Anterior à ativação' WHEN total<4 THEN 'Menos de quatro capturas' ELSE 'Elegível' END AS eligibility,
+       coalesce((SELECT json_agg(json_build_object('pos',pos,'color',color,'at',at_time,'elapsed',elapsed,'classification',classification) ORDER BY pos)
          FROM caramel_point WHERE batch_id=$1),'[]') AS points,
-       coalesce((SELECT json_agg(json_build_object('pos',pos,'due',due_at,'outcome',outcome) ORDER BY pos)
+       coalesce((SELECT json_agg(json_build_object('pos',pos,'due',due_at,'outcome',outcome,'base',base_at,'resolved',resolved_at,'referenceIds',reference_ids,'method',method,'trendFactor',trend_factor,'min',color_min_used,'max',color_max_used) ORDER BY pos)
          FROM caramel_request WHERE batch_id=$1),'[]') AS requests
      FROM caramel_cycle WHERE batch_id=$1`, [batchId]);
   return {
