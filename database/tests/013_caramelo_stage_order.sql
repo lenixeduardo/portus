@@ -33,7 +33,7 @@ BEGIN
       RAISE EXCEPTION 'Uma solicitação fora de ordem foi aceita';
     EXCEPTION WHEN serialization_failure THEN NULL;
     END;
-    IF step <> 3 THEN
+    IF step IN (1,4) THEN
       BEGIN
         PERFORM portus_advance_caramelo_stage(batch_id_value, operator_id, step);
         RAISE EXCEPTION 'Uma etapa sem leitura foi concluída';
@@ -52,7 +52,7 @@ BEGIN
       END;
       INSERT INTO readings (capture_session_id, batch_id, equipment_id, value_raw, value_parsed)
       VALUES (session_id_value, batch_id_value, equipment_id_value, '0.4', '0.4');
-    ELSE
+    ELSIF step = 3 THEN
       INSERT INTO capture_sessions (batch_id, user_id, sector_id, source_application_id, timeout_seconds, status)
       VALUES (batch_id_value, operator_id, production_id, application_id_value, 30, 'active')
       RETURNING id INTO session_id_value;
@@ -88,7 +88,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM caramelo_batch_stages WHERE batch_id = batch_id_value
       AND final_analysis_release AND released_at IS NOT NULL AND finished_at IS NOT NULL)
     OR (SELECT count(*) FROM caramelo_stage_completions WHERE batch_id = batch_id_value) <> 4
-    OR (SELECT count(*) FROM readings WHERE batch_id = batch_id_value AND caramelo_stage_number IN (1, 2, 4)) <> 6 THEN
+    OR (SELECT count(*) FROM readings WHERE batch_id = batch_id_value AND caramelo_stage_number IN (1, 2, 4)) <> 4 THEN
     RAISE EXCEPTION 'A liberação alterou o histórico das quatro etapas';
   END IF;
   INSERT INTO capture_sessions (batch_id, user_id, sector_id, source_application_id, timeout_seconds, status)

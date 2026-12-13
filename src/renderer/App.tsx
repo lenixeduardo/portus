@@ -1,4 +1,5 @@
 import { DatabaseStatusBadge, type DatabaseStatus } from "./components/DatabaseStatusBadge";
+import { CaramelAlerts } from "./components/CaramelAlerts";
 import React, { useEffect, useState } from "react";
 import { Eye, Moon, ScanLine, Sun } from "lucide-react";
 import "./styles.css";
@@ -245,6 +246,7 @@ export function App() {
       <div className="app-shell">
         <Sidebar user={user} current={route} onNavigate={setRoute} onLogout={handleLogout} onReportError={() => setShowReportError(true)} />
         <div className="main-area">
+          {canAccessColorMonitor(user) && <CaramelAlerts key={user.id} expanded={route === "colorMonitor"} />}
           <div className="topbar">
             {route === "dashboard" && <div className="topbar__title"><h2>Lotes Ativos</h2></div>}
             <div className="topbar__spacer" aria-hidden="true" />

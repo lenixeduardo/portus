@@ -91,6 +91,7 @@ async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN"
       }) },
       updates: { check: async () => null, verify: async () => ({ status: "current" }) },
       history: { printBatch: async () => { window.__reportPrints = (window.__reportPrints || 0) + 1; return { ok: true, data: true }; } },
+      colorMonitor: { caramelLive: async () => window.__caramel ?? [] },
       capture: { onEnded: () => () => {}, isActive: async () => false },
       central: {
         status: async () => status,
@@ -126,7 +127,7 @@ async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN"
     };
   }, { appVersion: version, batches: shownBatches, role, sectorCode });
   await page.goto(baseURL, { waitUntil: "networkidle" });
-  await page.locator(".batch-row, .batch-row--caramelo").first().waitFor({ timeout: 15000 });
+  if (role !== "operator") await page.locator(".batch-row, .batch-row--caramelo").first().waitFor({ timeout: 15000 });
   return { page, errors };
 }
 
@@ -271,3 +272,80 @@ for (const productName of ["CORPAL DPC PR. ATIVO", "NATURCOR TESTE"]) {
   try { await page.locator(".caramelo-stages__step").first().waitFor(); assert.equal(await page.locator(".caramelo-stages__step").count(),4); assert.equal(await page.locator(".batch-row").count(),0); assert.deepEqual(errors,[]); } finally { await page.close(); }
  });
 }
+
+test("Caramelização solicita uma vez e remove o aviso atendido", async () => {
+  const {page, errors} = await openDashboard(1366, 768, "operator", "PRODUCTION");
+  try {
+    await page.evaluate(() => {
+      window.__caramel = [{id:"1", product:"CORPAL", code:"QA-03", total:2, active:true,
+        status:"Cor abaixo da mínima", points:[], reference:[]}];
+    });
+    const alert = page.getByRole("alert").filter({hasText:"Realizar a 3ª captura de cor"});
+    await alert.waitFor({timeout:8000});
+    assert.equal(await alert.count(),1);
+    assert.match(await page.getByRole("region",{name:"Caramelização",exact:true}).textContent(),/QA-03/);
+    await page.evaluate(()=>{window.__caramel=[];});
+    await alert.waitFor({state:"detached",timeout:8000});
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});
+
+test("RF-01 · somente a confirmação do operador avança a Caramelização sem leituras", async()=>{
+  const {page,errors}=await openDashboard(1366,768,"supervisor","PRODUCTION",[{...fixtures[0],productName:"Caramelo"}]);
+  try {
+    await page.evaluate(()=>{
+      window.advances=[];
+      window.api.central.batches.advanceCarameloStage=async(id,stage)=>{
+        window.advances.push([id,stage]);
+        window.api.central.batches.getCarameloStages=async()=>({ok:true,data:{current:3,completions:[]}});
+        return {ok:true,data:{current:3,completions:[]}};
+      };
+      window.api.central.history.getBatch=async()=>({ok:true,data:{sessions:[]}});
+    });
+    const toggle=page.locator(".caramelo-stages__toggle");
+    if(await toggle.getAttribute("aria-expanded")==="true") await toggle.click();
+    await toggle.click();
+    const confirm=page.getByLabel("Confirmo a conclusão da Caramelização");
+    await confirm.waitFor({timeout:4000});
+    assert.equal(await page.locator(".caramelo-stages__readings > div").count(),0);
+    const advance=page.getByRole("button",{name:"Concluir etapa e avançar"});
+    assert.ok(await advance.isDisabled());
+    await confirm.check();
+    assert.deepEqual(await page.evaluate(()=>window.advances),[]);
+    await advance.click();
+    await page.getByLabel("Confirmo a conclusão da etapa de Evaporação").waitFor({timeout:4000});
+    assert.deepEqual(await page.evaluate(()=>window.advances),[[1,2]]);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});
+
+test("RF-10 · operador de laboratório não consulta avisos de produção",async()=>{
+  const {page}=await openDashboard(1366,768,"operator","LABORATORY");
+  try {
+    await page.evaluate(()=>{window.api.colorMonitor.caramelLive=async()=>{window.queried=true;return [];};});
+    await page.waitForTimeout(3200);
+    assert.equal(await page.evaluate(()=>window.queried),undefined);
+    assert.equal(await page.getByRole("button",{name:"Monitoramento de Cor"}).count(),0);
+  } finally {await page.close();}
+});
+
+test("RF-08/12 · curva por posição, estado da cor e pedido da quinta captura",async()=>{
+  const {page,errors}=await openDashboard(1366,768,"supervisor","PRODUCTION");
+  try {
+    await page.evaluate(()=>{
+      const points=[1,2,3,4].map(pos=>({pos,color:pos}));
+      window.__caramel=[{id:"7",product:"CORPAL",code:"C-07",total:4,active:true,
+        status:"Cor abaixo da mínima",points,reference:points.map(p=>({...p,samples:3,seconds:900}))}];
+      window.api.colorMonitor.status=async()=>({ok:true,data:{snapshot:null,alarms:[],history:[],
+        indicators:{issued:0,attended:0,pending:0,overdue:0,late:0,meanDelaySeconds:null}}});
+    });
+    await page.getByRole("button",{name:"Monitoramento de Cor",exact:true}).click({timeout:4000});
+    await page.getByText(/Realizar a 5ª captura de cor/).waitFor({timeout:6000});
+    await page.getByText(/Curva de Caramelização/).click();
+    const region=page.getByRole("region",{name:"Caramelização",exact:true});
+    assert.equal(await region.locator("svg polyline").count(),2);
+    assert.equal(await region.locator("tbody tr").count(),4);
+    assert.match(await region.textContent(),/15.00 min/);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});

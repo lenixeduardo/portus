@@ -207,6 +207,8 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA color_monitor GRANT USAGE, SELECT ON SEQUENCE
 GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_user";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO :"app_user";
 GRANT INSERT, DELETE ON color_monitor.simulation_runs TO :"app_user";
+GRANT SELECT ON caramel_cycle, caramel_point, caramel_request, caramel_reference TO :"app_user";
+GRANT EXECUTE ON FUNCTION portus_save_product_with_color(bigint,text,text,text,numeric,numeric) TO :"app_user";
 GRANT SELECT ON caramelo_batch_stages, caramelo_stage_completions TO :"app_user";
 GRANT EXECUTE ON FUNCTION portus_advance_caramelo_stage(BIGINT, BIGINT, INTEGER) TO :"app_user";
 '@

@@ -2,6 +2,8 @@ import type { Product } from "../../shared/types";
 import { centralQuery } from "./central-connection";
 
 interface CentralProductRow {
+  color_min: string|null;
+  color_max: string|null;
   id: number | string;
   name: string;
   description: string | null;
@@ -13,13 +15,15 @@ function toProduct(row: CentralProductRow): Product {
   return {
     id: Number(row.id),
     name: row.name,
+    colorMin: row.color_min == null ? undefined : Number(row.color_min),
+    colorMax: row.color_max == null ? undefined : Number(row.color_max),
     description: row.description ?? undefined,
     createdBy: row.created_by == null ? undefined : Number(row.created_by),
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at
   };
 }
 
-const SELECT_PRODUCT = "SELECT id, name, description, created_by, created_at FROM products";
+const SELECT_PRODUCT = "SELECT id, name, color_min, color_max, description, created_by, created_at FROM products";
 
 export async function listCentralProducts(includeInactive = false): Promise<Product[]> {
   const result = await centralQuery<CentralProductRow>(
@@ -39,29 +43,35 @@ export async function getCentralProduct(id: number): Promise<Product | null> {
 export async function createCentralProduct(
   name: string,
   description: string | undefined,
-  username: string
+  username: string,
+  colorMin?: number,
+  colorMax?: number
 ): Promise<Product> {
-  return saveCentralProduct(null, name, description, username);
+  return saveCentralProduct(null, name, description, username, colorMin, colorMax);
 }
 
 export async function updateCentralProduct(
   id: number,
   name: string,
   description: string | undefined,
-  username: string
+  username: string,
+  colorMin?: number,
+  colorMax?: number
 ): Promise<Product> {
-  return saveCentralProduct(id, name, description, username);
+  return saveCentralProduct(id, name, description, username, colorMin, colorMax);
 }
 
 async function saveCentralProduct(
   id: number | null,
   name: string,
   description: string | undefined,
-  username: string
+  username: string,
+  colorMin?: number,
+  colorMax?: number
 ): Promise<Product> {
   const saved = await centralQuery<{ id: number | string }>(
-    "SELECT portus_save_product($1, $2, $3, $4) AS id",
-    [id, name.trim(), description?.trim() ?? null, username]
+    "SELECT portus_save_product_with_color($1, $2, $3, $4, $5, $6) AS id",
+    [id, name.trim(), description?.trim() ?? null, username, colorMin ?? null, colorMax ?? null]
   );
   const productId = Number(saved.rows[0]?.id);
   const product = await getCentralProduct(productId);

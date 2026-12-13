@@ -66,6 +66,7 @@ async function tick(){
   const stageReferences=[];
   for(const entry of buildStageReferences(historicalRows.length>100000?[]:historicalRows,new Date().toISOString())){
    if(!entry.profile)continue;
+   if(Number(entry.stageNumber)===2)continue; // Scheduled transactionally by caramel_capture.
    const {rows:[previous]}=await db.query("SELECT revision,profile FROM color_monitor.stage_profiles WHERE product_id=$1 AND stage_number=$2 AND wavelength_nm=$3 ORDER BY revision DESC LIMIT 1",[entry.productId,entry.stageNumber,entry.wavelengthNm]);
    const profile=previous?.profile?.sourceFingerprint===entry.profile.sourceFingerprint?previous.profile:{...entry.profile,revision:Number(previous?.revision??0)+1};
    if(profile!==previous?.profile)await db.query("INSERT INTO color_monitor.stage_profiles(product_id,stage_number,wavelength_nm,revision,profile) VALUES($1,$2,$3,$4,$5)",[entry.productId,entry.stageNumber,entry.wavelengthNm,profile.revision,profile]);

@@ -1,6 +1,9 @@
 import { centralQuery } from "./central-connection";
 
+import type { CaramelHistory } from "../../shared/ipc";
+
 export interface CarameloStageState {
+  caramel?: CaramelHistory;
   current: number;
   finishedAt?: string;
   finalAnalysisRelease?: boolean;
@@ -16,7 +19,15 @@ export async function getCarameloStageState(batchId: number): Promise<CarameloSt
     `SELECT c.stage_number, u.username AS operator, c.completed_at
        FROM caramelo_stage_completions c JOIN users u ON u.id = c.completed_by
       WHERE c.batch_id = $1 ORDER BY c.stage_number`, [batchId]);
+  const history = await centralQuery<CaramelHistory>(
+    `SELECT total, ended_at AS ended, operator_name AS operator, final_notice AS notice,
+       coalesce((SELECT json_agg(json_build_object('pos',pos,'color',color,'at',at_time,'elapsed',elapsed) ORDER BY pos)
+         FROM caramel_point WHERE batch_id=$1),'[]') AS points,
+       coalesce((SELECT json_agg(json_build_object('pos',pos,'due',due_at,'outcome',outcome) ORDER BY pos)
+         FROM caramel_request WHERE batch_id=$1),'[]') AS requests
+     FROM caramel_cycle WHERE batch_id=$1`, [batchId]);
   return {
+    caramel: history.rows[0],
     current: Number(state.rows[0].current_stage),
     finishedAt: state.rows[0].finished_at?.toISOString(),
     finalAnalysisRelease: state.rows[0].final_analysis_release,

@@ -115,6 +115,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
         {state?.finalAnalysisRelease && <p>{state.finishedAt
           ? "Liberação para análise final registrada após a conclusão das quatro etapas."
           : "Liberação para análise final registrada. As etapas restantes foram dispensadas."}</p>}
+        {state?.caramel && <p>Caramelização · {state.caramel.total} capturas válidas</p>}
         <div className="caramelo-stages__timeline">{NAMES.map((name, index) => {
           const completion = state?.completions.find(item => item.stage === index + 1);
           const current = !state?.finalAnalysisRelease && state?.current === index + 1 && !state.finishedAt;
@@ -147,12 +148,12 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
             </div>))}
         </div>
         {!state?.finishedAt && !state?.finalAnalysisRelease && <>
-          <p className="muted">{state?.current === 3
+          <p className="muted">{state?.current === 2 ? "Você pode concluir a Caramelização a qualquer momento, mesmo sem capturas. A sessão em andamento será encerrada." : state?.current === 3
             ? "A análise de Evaporação é opcional. Confirme para seguir ao Ajuste final."
             : "Para avançar, conclua uma captura de Produção com uma análise válida desta etapa."}</p>
           <label className="checkbox caramelo-stages__confirmation">
             <input type="checkbox" checked={confirmed} disabled={!state || pending} onChange={event => setConfirmedStage(event.target.checked ? state?.current ?? null : null)} />
-            {state?.current === 3 ? "Confirmo a conclusão da etapa de Evaporação" : "Confirmo que as análises desta etapa são suficientes"}
+            {state?.current === 2 ? "Confirmo a conclusão da Caramelização" : state?.current === 3 ? "Confirmo a conclusão da etapa de Evaporação" : "Confirmo que as análises desta etapa são suficientes"}
           </label>
           <button type="button" disabled={!confirmed || pending || !canAdvance || !state || batch.completed}
             onClick={() => void advance()}>

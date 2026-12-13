@@ -242,3 +242,26 @@ for (const sectorCode of ["LABORATORY", "PRODUCTION"]) {
     } finally { await page.close(); }
   });
 }
+
+test("RF-05 · rejeita faixa invertida e aceita limites iguais com vírgula", async () => {
+  const page = await openDashboard({role:"supervisor",sectorCode:"ADMIN"});
+  try {
+    await page.evaluate(()=>{
+      window.api.products.update=async(id,input)=>{
+        window.requests.push({id,...input});
+        return {ok:true,data:input};
+      };
+    });
+    await page.getByRole("button",{name:"Produtos",exact:true}).click();
+    await page.getByRole("row").filter({hasText:"Produto distinto"}).getByRole("button",{name:"Editar"}).click();
+    await page.getByLabel("Cor mínima").fill("12");
+    await page.getByLabel("Cor máxima").fill("10");
+    const save=page.getByRole("button",{name:"Salvar",exact:true});
+    await save.click();
+    await page.getByText("Cor mínima deve ser menor ou igual à máxima.").waitFor({timeout:3000});
+    assert.equal(await page.evaluate(()=>window.requests.length),0);
+    await page.getByLabel("Cor mínima").fill("10,0");
+    await save.click();
+    assert.deepEqual(await page.evaluate(()=>window.requests.map(r=>[r.id,r.colorMin,r.colorMax])),[[2,10,10]]);
+  } finally {await page.close();}
+});
