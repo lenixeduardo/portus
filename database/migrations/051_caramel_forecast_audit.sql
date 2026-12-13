@@ -64,8 +64,12 @@ BEGIN
       ((array_agg(color ORDER BY pos DESC))[1]-(array_agg(color ORDER BY pos))[1])/extract(epoch FROM max(at_time)-min(at_time)) END
       INTO recent_rate FROM caramel_point WHERE batch_id=item.batch_id AND pos>=greatest(1,n-2);
     IF recent_rate>0 AND historic>0 AND rate>0 THEN
-      target_seconds:=(low-val)/recent_rate;
-      factor:=greatest(0.75,least(1.25,historic/recent_rate,target_seconds/duration));
+      -- Preserve the direction of the last measured segment; smooth only when both estimates agree.
+      IF (rate-historic)*(recent_rate-historic)>0 THEN
+        rate:=(rate+recent_rate)/2;
+      END IF;
+      target_seconds:=(low-val)/rate;
+      factor:=greatest(0.75,least(1.25,historic/rate,target_seconds/duration));
     END IF;
   END IF;
   INSERT INTO caramel_request(batch_id,pos,base_at,due_at,reference_ids,method,trend_factor,color_min_used,color_max_used)
@@ -84,4 +88,14 @@ BEGIN
 END $$;
 CREATE TRIGGER caramel_close_inactive_batch AFTER UPDATE OF status,production_closed,completed ON batches
 FOR EACH ROW EXECUTE FUNCTION caramel_close_inactive_batch();
+-- A leitura do marco de ativação é necessária para a elegibilidade no histórico.
+DO $
+DECLARE role_name text;
+BEGIN
+ FOR role_name IN SELECT DISTINCT r.rolname FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+   JOIN pg_roles r ON r.oid=a.grantee WHERE c.oid='public.caramel_cycle'::regclass
+   AND a.privilege_type='SELECT' AND a.grantee<>c.relowner LOOP
+   EXECUTE format('GRANT SELECT ON caramel_rule TO %I',role_name);
+ END LOOP;
+END $;
 COMMIT;
