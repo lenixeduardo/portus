@@ -229,12 +229,13 @@ export interface BatchHistory {
 }
 
 export interface CaramelPoint {
-  pos:number; color:number; at:string; elapsed:number|null;
+  pos:number; color:number; at:string; elapsed:number|null; classification?:string|null;
 }
 export interface CaramelHistory {
   total:number; ended:string|null; operator:string|null; notice:string|null;
   points:CaramelPoint[];
-  requests:{pos:number; due:string; outcome:string|null}[];
+  eligibility?:string;
+  requests:{pos:number; due:string; outcome:string|null; base?:string; resolved?:string|null; referenceIds?:string[]|null; method?:string|null; trendFactor?:number|null; min?:number|null; max?:number|null}[];
 }
 export interface CaramelLive {
   id:string; code:string; product:string; total:number; status:string;
