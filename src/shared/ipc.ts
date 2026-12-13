@@ -16,6 +16,7 @@ export const IPC = {
   colorSimulationRun: "color-monitor:simulation-run",
   colorSimulationClear: "color-monitor:simulation-clear",
   colorSimulationDiagnostic: "color-monitor:simulation-diagnostic",
+  caramelLive: "color-monitor:caramel-live",
   colorMonitorOpen: "color-monitor:open",
   colorMonitorStatus: "color-monitor:status",
   updatesCheck: "updates:check",
@@ -227,7 +228,21 @@ export interface BatchHistory {
   auditEvents?: BatchAuditEvent[];
 }
 
+export interface CaramelPoint {
+  pos:number; color:number; at:string; elapsed:number|null;
+}
+export interface CaramelHistory {
+  total:number; ended:string|null; operator:string|null; notice:string|null;
+  points:CaramelPoint[];
+  requests:{pos:number; due:string; outcome:string|null}[];
+}
+export interface CaramelLive {
+  id:string; code:string; product:string; total:number; status:string;
+  due:string|null; active:boolean; points:CaramelPoint[];
+  reference:{pos:number; color:number; seconds:number|null; samples:number}[];
+}
 export interface CarameloStageState {
+  caramel?:CaramelHistory;
   current: number;
   finishedAt?: string;
   finalAnalysisRelease?: boolean;
@@ -249,6 +264,8 @@ export type LoginResult =
   | { ok: false; error: string };
 
 export interface ProductInput {
+  colorMin?: number;
+  colorMax?: number;
   name: string;
   description?: string;
 }
@@ -358,7 +375,7 @@ export interface UpdateDownloadProgress {
 }
 
 export interface SerialReaderApi {
-  colorMonitor?: { onOpen?(callback:()=>void):Unsubscribe; status(): Promise<ServiceResult<ColorMonitorStatus>>; simulate(input:SimulationInput):Promise<ServiceResult<SimulationResult>>; clearSimulation():Promise<ServiceResult<true>>; diagnostic():Promise<ServiceResult<ColorDiagnostic>> };
+  colorMonitor?: { caramelLive?():Promise<CaramelLive[]>; onOpen?(callback:()=>void):Unsubscribe; status(): Promise<ServiceResult<ColorMonitorStatus>>; simulate(input:SimulationInput):Promise<ServiceResult<SimulationResult>>; clearSimulation():Promise<ServiceResult<true>>; diagnostic():Promise<ServiceResult<ColorDiagnostic>> };
   updates: {
     check(): Promise<AvailableUpdate | null>;
     checkNow(): Promise<ServiceResult<AvailableUpdate | null>>;

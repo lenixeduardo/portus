@@ -267,8 +267,11 @@ export type UpdateSettingInput = z.infer<typeof updateSettingSchema>;
  */
 export const createProductSchema = z.object({
   name: z.string().min(1, "Nome do produto obrigatório"),
-  description: z.string().optional()
-});
+  description: z.string().optional(),
+  colorMin: z.number().finite().optional(),
+  colorMax: z.number().finite().optional()
+}).refine(v => v.colorMin == null || v.colorMax == null || v.colorMin <= v.colorMax,
+  { message: "Cor mínima deve ser menor ou igual à máxima.", path: ["colorMin"] });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 
@@ -278,8 +281,11 @@ export type CreateProductInput = z.infer<typeof createProductSchema>;
 export const updateProductSchema = z.object({
   id: z.number().positive("ID do produto deve ser um número positivo"),
   name: z.string().min(1, "Nome do produto obrigatório").optional(),
-  description: z.string().optional()
-});
+  description: z.string().optional(),
+  colorMin: z.number().finite().optional(),
+  colorMax: z.number().finite().optional()
+}).refine(v => v.colorMin == null || v.colorMax == null || v.colorMin <= v.colorMax,
+  { message: "Cor mínima deve ser menor ou igual à máxima.", path: ["colorMin"] });
 
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 

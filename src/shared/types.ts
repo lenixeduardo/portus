@@ -15,6 +15,8 @@ export interface User {
 }
 
 export interface Product {
+  colorMin?: number;
+  colorMax?: number;
   id: number;
   name: string;
   description?: string;

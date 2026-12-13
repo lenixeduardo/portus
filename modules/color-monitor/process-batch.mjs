@@ -16,12 +16,13 @@ export function processBatch(items,profile,now,profileState="NO_APPROVED_PROFILE
  }catch{return {...base,status:"DATA_REVIEW_REQUIRED"}}
 }
 
-// Never connect different stages or wavelengths, including unassigned historical readings.
+// Only caramelization groups different wavelengths in one stage.
 export function buildObservationCurves(items,staged){
  const groups=new Map();
  for(const row of items){const stage=staged?(row.stageNumber??null):null;const key=String(stage);if(!groups.has(key))groups.set(key,{stage,rows:[]});groups.get(key).rows.push(row);}
  return [...groups.values()].flatMap(({stage,rows})=>{
   const {readings}=observations(rows), waves=new Map();
+  if(Number(stage)===2)return readings.length?[{stage,wavelengthNm:null,points:readings,status:readings.length>=2?"READY":"INSUFFICIENT_POINTS"}]:[];
   for(const reading of readings){const key=reading.wavelengthNm;if(!waves.has(key))waves.set(key,[]);waves.get(key).push(reading);}
   return [...waves].map(([wavelengthNm,points])=>({stage,wavelengthNm,points,status:wavelengthNm==null?"UNKNOWN_WAVELENGTH":new Set(points.map(p=>Date.parse(p.capturedAt))).size>=2?"READY":"INSUFFICIENT_POINTS"}));
  });

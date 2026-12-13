@@ -91,6 +91,7 @@ async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN"
       }) },
       updates: { check: async () => null, verify: async () => ({ status: "current" }) },
       history: { printBatch: async () => { window.__reportPrints = (window.__reportPrints || 0) + 1; return { ok: true, data: true }; } },
+      colorMonitor: { caramelLive: async () => window.__caramel ?? [] },
       capture: { onEnded: () => () => {}, isActive: async () => false },
       central: {
         status: async () => status,
@@ -126,7 +127,7 @@ async function openDashboard(width, height, role = "admin", sectorCode = "ADMIN"
     };
   }, { appVersion: version, batches: shownBatches, role, sectorCode });
   await page.goto(baseURL, { waitUntil: "networkidle" });
-  await page.locator(".batch-row, .batch-row--caramelo").first().waitFor({ timeout: 15000 });
+  if (role !== "operator") await page.locator(".batch-row, .batch-row--caramelo").first().waitFor({ timeout: 15000 });
   return { page, errors };
 }
 
@@ -271,3 +272,20 @@ for (const productName of ["CORPAL DPC PR. ATIVO", "NATURCOR TESTE"]) {
   try { await page.locator(".caramelo-stages__step").first().waitFor(); assert.equal(await page.locator(".caramelo-stages__step").count(),4); assert.equal(await page.locator(".batch-row").count(),0); assert.deepEqual(errors,[]); } finally { await page.close(); }
  });
 }
+
+test("Caramelização solicita uma vez e remove o aviso atendido", async () => {
+  const {page, errors} = await openDashboard(1366, 768, "operator", "PRODUCTION");
+  try {
+    await page.evaluate(() => {
+      window.__caramel = [{id:"1", product:"CORPAL", code:"QA-03", total:2, active:true,
+        status:"Cor abaixo da mínima", points:[], reference:[]}];
+    });
+    const alert = page.getByRole("alert").filter({hasText:"Realizar a 3ª captura de cor"});
+    await alert.waitFor({timeout:8000});
+    assert.equal(await alert.count(),1);
+    assert.match(await page.getByRole("region",{name:"Caramelização",exact:true}).textContent(),/QA-03/);
+    await page.evaluate(()=>{window.__caramel=[];});
+    await alert.waitFor({state:"detached",timeout:8000});
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});

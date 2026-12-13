@@ -123,15 +123,25 @@ interface FormProps {
 
 function ProductFormModal({ initial, onClose, onSaved }: FormProps) {
   const [name, setName] = useState(initial?.name ?? "");
+  const [minimum, setMinimum] = useState(initial?.colorMin?.toString() ?? "");
+  const [maximum, setMaximum] = useState(initial?.colorMax?.toString() ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const colorMin = minimum.trim() ? Number(minimum.replace(",", ".")) : undefined;
+    const colorMax = maximum.trim() ? Number(maximum.replace(",", ".")) : undefined;
+    if ([colorMin, colorMax].some(v => v != null && !Number.isFinite(v))) {
+      setError("Informe valores numéricos para a cor."); return;
+    }
+    if (colorMin != null && colorMax != null && colorMin > colorMax) {
+      setError("Cor mínima deve ser menor ou igual à máxima."); return;
+    }
     setSaving(true);
     setError(null);
-    const input = { name, description };
+    const input = { name, description, colorMin, colorMax };
     const res = initial
       ? await window.api.products.update(initial.id, input)
       : await window.api.products.create(input);
@@ -172,6 +182,12 @@ function ProductFormModal({ initial, onClose, onSaved }: FormProps) {
           <small className="muted">Código identificador usado na leitura do código de barras.</small>
         </div>
         {error && <div className="error">{error}</div>}
+        <fieldset>
+          <legend>Caramelização · leitura do espectrofotômetro</legend>
+          <label className="field">Cor mínima<input inputMode="decimal" value={minimum} onChange={e=>setMinimum(e.target.value)} /></label>
+          <label className="field">Cor máxima<input inputMode="decimal" value={maximum} onChange={e=>setMaximum(e.target.value)} /></label>
+          <small>Preencha os dois limites para habilitar os avisos de coleta.</small>
+        </fieldset>
         <button type="submit" style={{ display: "none" }} />
       </form>
     </Modal>

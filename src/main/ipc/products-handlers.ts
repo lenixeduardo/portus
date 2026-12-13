@@ -43,7 +43,7 @@ export function registerProductsHandlers(): void {
         if (!user) return { ok: false, error: "Sessão expirada." };
         try {
           await ensureCentralUserAccess(user);
-          const product = await createCentralProduct(input.name, input.description, user.username);
+          const product = await createCentralProduct(input.name, input.description, user.username, input.colorMin, input.colorMax);
           await logAudit({ actorUserId: user.id, action: "products.create", resourceType: "product", resourceId: product.id, details: { name: product.name } });
           return { ok: true, data: product };
         } catch (error) {
@@ -61,7 +61,7 @@ export function registerProductsHandlers(): void {
         if (!user) return { ok: false, error: "Sessão expirada." };
         try {
           await ensureCentralUserAccess(user);
-          const product = await updateCentralProduct(input.id, input.name ?? "", input.description, user.username);
+          const product = await updateCentralProduct(input.id, input.name ?? "", input.description, user.username, input.colorMin, input.colorMax);
           await logAudit({ actorUserId: user.id, action: "products.update", resourceType: "product", resourceId: product.id });
           return { ok: true, data: product };
         } catch (error) {
