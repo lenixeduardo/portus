@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { BatchHistory, BatchWithProduct, CarameloStageState } from "../../shared/ipc";
 import { BarcodeDisplay } from "./BarcodeDisplay";
-import { ArrowRight, Check, ChevronDown, ChevronRight, Circle, Clock3, FileText, FlaskConical, Printer, UserRound } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronRight, Circle, Minus, Clock3, FileText, FlaskConical, Printer, UserRound } from "lucide-react";
 
 const NAMES = ["Inversão", "Caramelização", "Evaporação", "Ajuste final"];
 const time = (value: string) => new Intl.DateTimeFormat("pt-BR", {
@@ -119,8 +119,9 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
         <div className="caramelo-stages__timeline">{NAMES.map((name, index) => {
           const completion = state?.completions.find(item => item.stage === index + 1);
           const current = !state?.finalAnalysisRelease && state?.current === index + 1 && !state.finishedAt;
-          return <div className={`caramelo-stages__step ${completion ? "is-done" : current ? "is-current" : ""}`} key={name}>
-            <span className="caramelo-stages__step-icon" aria-hidden="true">{completion ? <Check size={14} /> : current ? <Clock3 size={14} /> : <Circle size={16} />}</span>
+          const dispensed = !completion && !!state?.finalAnalysisRelease;
+          return <div className={`caramelo-stages__step ${completion ? "is-done" : current ? "is-current" : dispensed ? "is-dispensed" : ""}`} key={name}>
+            <span className="caramelo-stages__step-icon" aria-hidden="true" style={dispensed ? { color: "#d4a72c", borderColor: "#d4a72c", backgroundColor: "rgba(212, 167, 44, 0.12)" } : undefined}>{completion ? <Check size={14} /> : current ? <Clock3 size={14} /> : dispensed ? <Minus size={14} strokeWidth={2.5} /> : <Circle size={16} />}</span>
             <span className="caramelo-stages__step-body"><strong>{String(index + 1).padStart(2, "0")} {name}</strong><small> · {completion ? "Concluída" : state?.finalAnalysisRelease ? "Dispensada" : state?.current === index + 1 && !state.finishedAt ? "Em andamento" : "Pendente"}</small></span>
           </div>;
         })}</div>
