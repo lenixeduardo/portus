@@ -73,6 +73,9 @@ jobs:
       - name: Validar curva e avisos da Caramelização
         run: psql -X -v ON_ERROR_STOP=1 -f database/tests/015_caramel_color.sql
 
+      - name: Exercitar RF-01 a RF-13 com perfil de operador
+        run: node --test database/tests/016_caramel_acceptance.mjs
+
       - name: Validar seed opt-in admin/admin em PostgreSQL real
         shell: bash
         run: |
