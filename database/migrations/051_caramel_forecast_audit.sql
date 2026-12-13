@@ -89,7 +89,7 @@ END $$;
 CREATE TRIGGER caramel_close_inactive_batch AFTER UPDATE OF status,production_closed,completed ON batches
 FOR EACH ROW EXECUTE FUNCTION caramel_close_inactive_batch();
 -- A leitura do marco de ativação é necessária para a elegibilidade no histórico.
-DO $
+DO $caramel_grants$
 DECLARE role_name text;
 BEGIN
  FOR role_name IN SELECT DISTINCT r.rolname FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
@@ -97,5 +97,5 @@ BEGIN
    AND a.privilege_type='SELECT' AND a.grantee<>c.relowner LOOP
    EXECUTE format('GRANT SELECT ON caramel_rule TO %I',role_name);
  END LOOP;
-END $;
+END $caramel_grants$;
 COMMIT;
