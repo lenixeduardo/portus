@@ -1,3 +1,4 @@
+import { CaramelLog } from "../components/CaramelLog";
 import React, { useEffect, useState, useMemo } from "react";
 import { batchMatchesCode } from "./dashboard-filtering";
 import { Printer, RotateCcw } from "lucide-react";
@@ -482,15 +483,4 @@ function parseHistoryDate(value: string | null | undefined): Date | null {
 function formatDate(iso: string): string {
   const date = parseHistoryDate(iso);
   return date ? date.toLocaleString("pt-BR") : "—";
-}
-
-function CaramelLog({cycle}: {cycle: import("../../shared/ipc").CaramelHistory}) {
-  return <details className="card" style={{padding:12}}>
-    <summary>Caramelização · {cycle.total} capturas válidas · {cycle.notice ?? "Em andamento"}</summary>
-    {cycle.ended && <p>{cycle.operator} · {formatDate(cycle.ended)}</p>}
-    <ol>{cycle.points.map(p=><li key={p.pos}>{formatDate(p.at)} · Cor {p.color}
-      {p.elapsed != null && p.elapsed>3600 && <strong> · Intervalo {p.pos-1} → {p.pos} de {p.elapsed} segundos</strong>}
-    </li>)}</ol>
-    {cycle.requests.map(r=><p key={r.pos}>{r.pos}ª captura · {formatDate(r.due)} · {r.outcome ?? "Pendente"}</p>)}
-  </details>;
 }
