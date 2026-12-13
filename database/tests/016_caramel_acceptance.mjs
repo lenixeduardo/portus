@@ -125,10 +125,10 @@ scenario("RF-11 / CA-09,10 · leitura antecipada, inválida e externa",async({tr
   await read(id,0,10);assert.equal(await pending(id),undefined);
   assert.equal((await one("SELECT outcome FROM caramel_request WHERE batch_id=$1 AND pos=3",id)).outcome,"Antecipada");
 });
-scenario("RF-12 / CA-11 · 3ª, 4ª, 5ª e ausência de intervalo seguinte",async({train,start,read,pending})=>{
+scenario("RF-12 / CA-11 · 3ª, 4ª, 5ª e extrapolação de intervalo seguinte",async({train,start,read,pending})=>{
   await train(15,4);await train();const id=await start();await read(id,-50,1);
   for(let i=2;i<=4;i++){await read(id,-50+i*10,i);assert.equal((await pending(id)).pos,i+1);}
-  await read(id,0,5);assert.equal(await pending(id),undefined);
+  await read(id,0,5);assert.equal((await pending(id)).pos,6);
   for(const color of [10,12,13]){
     const other=await start();await read(other,-30,1);await read(other,-20,2);
     await read(other,-10,color);assert.equal(await pending(other),undefined);
@@ -142,4 +142,20 @@ scenario("RF-13 / CA-12 · tendência rápida, lenta e sem estimativa",async({tr
   }
   await train();await train();await forecast(5,15);
   await train();await forecast(5,11.25);await forecast(1.1,18.75);await forecast(1,15);
+});
+
+scenario("RF-12/13 · extrapolação após quatro pontos, auditoria e classificação",async({train,start,read,pending,one,rows})=>{
+  const refs=[];
+  for(let i=0;i<3;i++) refs.push(String(await train(15,4)));
+  const id=await start();
+  for(let i=1;i<=5;i++) await read(id,-60+i*10,i);
+  assert.equal((await pending(id)).pos,6);
+  const audit=await one("SELECT method,reference_ids::text[] refs,trend_factor::float8 factor,color_min_used::int min FROM caramel_request WHERE batch_id=$1 AND pos=6",id);
+  assert.equal(audit.method,"último intervalo histórico");
+  assert.deepEqual(audit.refs,[...refs].reverse());
+  assert.ok(audit.factor>=0.75&&audit.factor<=1.25);
+  assert.equal(audit.min,10);
+  await read(id,0,10);
+  assert.equal(await pending(id),undefined);
+  assert.equal((await one("SELECT classification FROM caramel_point WHERE batch_id=$1 AND pos=6",id)).classification,"Na faixa");
 });
