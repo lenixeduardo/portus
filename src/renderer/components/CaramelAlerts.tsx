@@ -4,6 +4,8 @@ import type {CaramelLive} from "../../shared/ipc";
 export function CaramelAlerts({expanded}: {expanded:boolean}) {
   const [lots,setLots]=useState<CaramelLive[]>([]);
   const [failed,setFailed]=useState(false);
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return ()=>window.clearInterval(timer);},[]);
   useEffect(()=>{
     const live=window.api.colorMonitor?.caramelLive;
     if (!live) return;
@@ -29,7 +31,7 @@ export function CaramelAlerts({expanded}: {expanded:boolean}) {
     {visible.map(l=><article className="card" key={l.id} style={{padding:"10px 18px"}}>
       <strong>{l.product} · Lote {l.code}</strong> · {l.total} capturas · {l.status}
       {l.active ? <strong role="alert"> · Realizar a {l.total+1}ª captura de cor</strong> :
-        l.due && <> · Próxima captura às {new Date(l.due).toLocaleTimeString("pt-BR")}</>}
+        l.due && <> · Próxima captura às {new Date(l.due).toLocaleTimeString("pt-BR")} · Restam {remaining(l.due,now)}</>}
       {expanded && <details>
         <summary>Curva de Caramelização · {l.reference.length ? "Média por posição" : "Coletando referência"}</summary>
         <Trajectory lot={l} />
@@ -44,6 +46,11 @@ export function CaramelAlerts({expanded}: {expanded:boolean}) {
       </details>}
     </article>)}
   </section>;
+}
+
+function remaining(due:string,now:number) {
+  const seconds=Math.max(0,Math.ceil((new Date(due).getTime()-now)/1000));
+  return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`;
 }
 
 function Trajectory({lot}:{lot:CaramelLive}) {
