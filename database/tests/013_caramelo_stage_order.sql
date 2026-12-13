@@ -33,24 +33,37 @@ BEGIN
       RAISE EXCEPTION 'Uma solicitação fora de ordem foi aceita';
     EXCEPTION WHEN serialization_failure THEN NULL;
     END;
-    BEGIN
-      PERFORM portus_advance_caramelo_stage(batch_id_value, operator_id, step);
-      RAISE EXCEPTION 'Uma etapa sem leitura foi concluída';
-    EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
-    END;
+    IF step <> 3 THEN
+      BEGIN
+        PERFORM portus_advance_caramelo_stage(batch_id_value, operator_id, step);
+        RAISE EXCEPTION 'Uma etapa sem leitura foi concluída';
+      EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
+      END;
 
-    INSERT INTO capture_sessions (batch_id, user_id, sector_id, source_application_id, timeout_seconds, status)
-    VALUES (batch_id_value, operator_id, production_id, application_id_value, 30, 'completed')
-    RETURNING id INTO session_id_value;
-    INSERT INTO readings (capture_session_id, batch_id, equipment_id, value_raw, parse_failure_reason)
-    VALUES (session_id_value, batch_id_value, equipment_id_value, 'inválida', 'QA_PARSE_ERROR');
-    BEGIN
-      PERFORM portus_advance_caramelo_stage(batch_id_value, operator_id, step);
-      RAISE EXCEPTION 'Uma leitura inválida habilitou o avanço';
-    EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
-    END;
-    INSERT INTO readings (capture_session_id, batch_id, equipment_id, value_raw, value_parsed)
-    VALUES (session_id_value, batch_id_value, equipment_id_value, '0.4', '0.4');
+      INSERT INTO capture_sessions (batch_id, user_id, sector_id, source_application_id, timeout_seconds, status)
+      VALUES (batch_id_value, operator_id, production_id, application_id_value, 30, 'completed')
+      RETURNING id INTO session_id_value;
+      INSERT INTO readings (capture_session_id, batch_id, equipment_id, value_raw, parse_failure_reason)
+      VALUES (session_id_value, batch_id_value, equipment_id_value, 'inválida', 'QA_PARSE_ERROR');
+      BEGIN
+        PERFORM portus_advance_caramelo_stage(batch_id_value, operator_id, step);
+        RAISE EXCEPTION 'Uma leitura inválida habilitou o avanço';
+      EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
+      END;
+      INSERT INTO readings (capture_session_id, batch_id, equipment_id, value_raw, value_parsed)
+      VALUES (session_id_value, batch_id_value, equipment_id_value, '0.4', '0.4');
+    ELSE
+      INSERT INTO capture_sessions (batch_id, user_id, sector_id, source_application_id, timeout_seconds, status)
+      VALUES (batch_id_value, operator_id, production_id, application_id_value, 30, 'active')
+      RETURNING id INTO session_id_value;
+      BEGIN
+        PERFORM portus_advance_caramelo_stage(batch_id_value, operator_id, step);
+        RAISE EXCEPTION 'A Evaporação avançou durante uma captura ativa';
+      EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM <> 'Conclua a captura em andamento antes de avançar' THEN RAISE; END IF;
+      END;
+      UPDATE capture_sessions SET status = 'completed', ended_at = now() WHERE id = session_id_value;
+    END IF;
 
     IF portus_advance_caramelo_stage(batch_id_value, operator_id, step) <> step THEN
       RAISE EXCEPTION 'A etapa atual não foi concluída';
@@ -69,6 +82,23 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM caramelo_batch_stages
                      WHERE batch_id = batch_id_value AND current_stage = 4 AND finished_at IS NOT NULL) THEN
     RAISE EXCEPTION 'O processo não registrou as quatro etapas em ordem';
+  END IF;
+
+  PERFORM portus_release_caramelo_final_analysis(batch_id_value, operator_id);
+  IF NOT EXISTS (SELECT 1 FROM caramelo_batch_stages WHERE batch_id = batch_id_value
+      AND final_analysis_release AND released_at IS NOT NULL AND finished_at IS NOT NULL)
+    OR (SELECT count(*) FROM caramelo_stage_completions WHERE batch_id = batch_id_value) <> 4
+    OR (SELECT count(*) FROM readings WHERE batch_id = batch_id_value AND caramelo_stage_number IN (1, 2, 4)) <> 6 THEN
+    RAISE EXCEPTION 'A liberação alterou o histórico das quatro etapas';
+  END IF;
+  INSERT INTO capture_sessions (batch_id, user_id, sector_id, source_application_id, timeout_seconds, status)
+  VALUES (batch_id_value, operator_id, production_id, application_id_value, 30, 'completed')
+  RETURNING id INTO session_id_value;
+  INSERT INTO readings (capture_session_id, batch_id, equipment_id, value_raw, value_parsed)
+  VALUES (session_id_value, batch_id_value, equipment_id_value, '0.5', '0.5');
+  IF NOT EXISTS (SELECT 1 FROM readings WHERE capture_session_id = session_id_value
+      AND caramelo_stage_number IS NULL) THEN
+    RAISE EXCEPTION 'A análise final foi vinculada a uma etapa concluída';
   END IF;
 END $$;
 ROLLBACK;

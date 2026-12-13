@@ -80,7 +80,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
   }
 
   async function release() {
-    if (!state || !releaseChecked || pending || !canAdvance || state.finishedAt || state.finalAnalysisRelease || batch.completed) return;
+    if (!state || !releaseChecked || pending || !canAdvance || state.finalAnalysisRelease || batch.completed) return;
     setPending(true);
     setError("");
     try {
@@ -112,7 +112,9 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
           <span>PRODUTO<strong>{batch.productName}</strong></span>
         </div>
         <h3>Etapas de produção</h3>
-        {state?.finalAnalysisRelease && <p>Liberação para análise final registrada. As etapas restantes foram dispensadas.</p>}
+        {state?.finalAnalysisRelease && <p>{state.finishedAt
+          ? "Liberação para análise final registrada após a conclusão das quatro etapas."
+          : "Liberação para análise final registrada. As etapas restantes foram dispensadas."}</p>}
         <div className="caramelo-stages__timeline">{NAMES.map((name, index) => {
           const completion = state?.completions.find(item => item.stage === index + 1);
           const current = !state?.finalAnalysisRelease && state?.current === index + 1 && !state.finishedAt;
@@ -133,7 +135,7 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
               {equipmentNames.map(name => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
-          <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || !!state?.finishedAt}>+ Registrar resultado</button>
+          <button type="button" className="secondary" onClick={onCapture} disabled={!canAdvance || (!!state?.finishedAt && !state.finalAnalysisRelease) || batch.completed}>+ Registrar resultado</button>
         </div>
         <div className="caramelo-stages__reading-heading" aria-hidden="true"><span>Análise</span><span>Hora</span><span>Resultado</span></div>
         <div className="caramelo-stages__readings">
@@ -145,20 +147,24 @@ export function CarameloStages({ batch, canAdvance, onCapture, onAdvanced, expan
             </div>))}
         </div>
         {!state?.finishedAt && !state?.finalAnalysisRelease && <>
-          <p className="muted">Para avançar, conclua uma captura de Produção com uma análise válida desta etapa.</p>
+          <p className="muted">{state?.current === 3
+            ? "A análise de Evaporação é opcional. Confirme para seguir ao Ajuste final."
+            : "Para avançar, conclua uma captura de Produção com uma análise válida desta etapa."}</p>
           <label className="checkbox caramelo-stages__confirmation">
             <input type="checkbox" checked={confirmed} disabled={!state || pending} onChange={event => setConfirmedStage(event.target.checked ? state?.current ?? null : null)} />
-            Confirmo que as análises desta etapa são suficientes
+            {state?.current === 3 ? "Confirmo a conclusão da etapa de Evaporação" : "Confirmo que as análises desta etapa são suficientes"}
           </label>
           <button type="button" disabled={!confirmed || pending || !canAdvance || !state || batch.completed}
             onClick={() => void advance()}>
             {pending ? "Concluindo…" : state?.current === 4 ? "Concluir processo do lote" : <><ArrowRight size={18} aria-hidden="true" /> Concluir etapa e avançar</>}
           </button>
+        </>}
+        {state && !state.finalAnalysisRelease && <>
           <label className="checkbox caramelo-stages__confirmation">
             <input type="checkbox" checked={releaseChecked} disabled={!canAdvance || pending || batch.completed}
               onChange={event => setReleaseChecked(event.target.checked)} /> Liberação para análise final
           </label>
-          {releaseChecked && <button type="button" disabled={pending || !canAdvance} onClick={() => void release()}>
+          {releaseChecked && <button type="button" disabled={pending || !canAdvance || batch.completed} onClick={() => void release()}>
             {pending ? "Liberando…" : "Confirmar liberação para análise final"}
           </button>}
         </>}
