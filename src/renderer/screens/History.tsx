@@ -487,10 +487,11 @@ function formatDate(iso: string): string {
 function CaramelLog({cycle}: {cycle: import("../../shared/ipc").CaramelHistory}) {
   return <details className="card" style={{padding:12}}>
     <summary>Caramelização · {cycle.total} capturas válidas · {cycle.notice ?? "Em andamento"}</summary>
+    {cycle.eligibility && <p>Referência: {cycle.eligibility}</p>}
     {cycle.ended && <p>{cycle.operator} · {formatDate(cycle.ended)}</p>}
-    <ol>{cycle.points.map(p=><li key={p.pos}>{formatDate(p.at)} · Cor {p.color}
+    <ol>{cycle.points.map(p=><li key={p.pos}>{formatDate(p.at)} · Cor {p.color}{p.classification && ` · ${p.classification}`}
       {p.elapsed != null && p.elapsed>3600 && <strong> · Intervalo {p.pos-1} → {p.pos} de {p.elapsed} segundos</strong>}
     </li>)}</ol>
-    {cycle.requests.map(r=><p key={r.pos}>{r.pos}ª captura · {formatDate(r.due)} · {r.outcome ?? "Pendente"}</p>)}
+    {cycle.requests.map(r=><p key={r.pos}>{r.pos}ª captura · {formatDate(r.due)} · {r.outcome ?? "Pendente"}{r.base && <> · Base: {formatDate(r.base)}</>}{r.resolved && <> · Resolvida: {formatDate(r.resolved)}</>}{r.referenceIds?.length ? <> · Lotes: {r.referenceIds.join(", ")}</> : null}{r.method && <> · Método: {r.method}</>}{r.trendFactor != null && <> · Fator: {Number(r.trendFactor).toFixed(3)}</>}{r.min != null && r.max != null && <> · Faixa: {r.min}–{r.max}</>}</p>)}
   </details>;
 }
