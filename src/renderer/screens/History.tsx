@@ -469,8 +469,11 @@ function SectorChip({ sectorCode }: { sectorCode?: CaptureSessionRecord["sectorC
   </span>;
 }
 
-function parseHistoryDate(value: string | null | undefined): Date | null {
-  if (!value?.trim()) return null;
+function parseHistoryDate(value: unknown): Date | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  if (typeof value !== "string" || !value.trim()) return null;
   const trimmed = value.trim();
   const normalized = trimmed.includes("T") || /Z$|[+-]\d\d:\d\d$/.test(trimmed)
     ? trimmed
@@ -479,7 +482,7 @@ function parseHistoryDate(value: string | null | undefined): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: unknown): string {
   const date = parseHistoryDate(iso);
   return date ? date.toLocaleString("pt-BR") : "—";
 }
